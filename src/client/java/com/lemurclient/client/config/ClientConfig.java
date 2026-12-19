@@ -1,4 +1,3 @@
-
 package com.lemurclient.client.config;
 
 import com.google.gson.Gson;
@@ -10,6 +9,8 @@ import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.hud.HudAnchor;
 import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.ModuleManager;
+import com.lemurclient.client.module.impl.ClockModule;
+import com.lemurclient.client.module.impl.CoordinatesModule;
 
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -80,27 +81,71 @@ public final class ClientConfig {
                     }
 
                     if (settings.has("offsetX")) {
-                        element.getConfig().setOffsetX(
-                                settings.get("offsetX").getAsInt()
-                        );
+                        element.getConfig().setOffsetX(settings.get("offsetX").getAsInt());
                     }
 
                     if (settings.has("offsetY")) {
-                        element.getConfig().setOffsetY(
-                                settings.get("offsetY").getAsInt()
-                        );
+                        element.getConfig().setOffsetY(settings.get("offsetY").getAsInt());
                     }
 
                     if (settings.has("scale")) {
-                        element.getConfig().setScale(
-                                settings.get("scale").getAsFloat()
-                        );
+                        element.getConfig().setScale(settings.get("scale").getAsFloat());
                     }
 
                     if (settings.has("background")) {
-                        element.getConfig().setBackground(
-                                settings.get("background").getAsBoolean()
-                        );
+                        element.getConfig().setBackground(settings.get("background").getAsBoolean());
+                    }
+                }
+            }
+
+            if (root.has("clock") && root.get("clock").isJsonObject()) {
+                JsonObject clockSettings = root.getAsJsonObject("clock");
+
+                ClockModule clock = ModuleManager.getModules().stream()
+                        .filter(module -> module instanceof ClockModule)
+                        .map(module -> (ClockModule) module)
+                        .findFirst()
+                        .orElse(null);
+
+                if (clock != null) {
+                    if (clockSettings.has("showRealTime")) {
+                        clock.setShowRealTime(clockSettings.get("showRealTime").getAsBoolean());
+                    }
+
+                    if (clockSettings.has("showMinecraftTime")) {
+                        clock.setShowMinecraftTime(clockSettings.get("showMinecraftTime").getAsBoolean());
+                    }
+
+                    if (clockSettings.has("showVillagerStatus")) {
+                        clock.setShowVillagerStatus(clockSettings.get("showVillagerStatus").getAsBoolean());
+                    }
+
+                    if (clockSettings.has("use24HourTime")) {
+                        clock.setUse24HourTime(clockSettings.get("use24HourTime").getAsBoolean());
+                    }
+                }
+            }
+
+            if (root.has("coordinates") && root.get("coordinates").isJsonObject()) {
+                JsonObject coordinateSettings = root.getAsJsonObject("coordinates");
+
+                CoordinatesModule coordinates = ModuleManager.getModules().stream()
+                        .filter(module -> module instanceof CoordinatesModule)
+                        .map(module -> (CoordinatesModule) module)
+                        .findFirst()
+                        .orElse(null);
+
+                if (coordinates != null) {
+                    if (coordinateSettings.has("showX")) {
+                        coordinates.setShowX(coordinateSettings.get("showX").getAsBoolean());
+                    }
+
+                    if (coordinateSettings.has("showY")) {
+                        coordinates.setShowY(coordinateSettings.get("showY").getAsBoolean());
+                    }
+
+                    if (coordinateSettings.has("showZ")) {
+                        coordinates.setShowZ(coordinateSettings.get("showZ").getAsBoolean());
                     }
                 }
             }
@@ -117,6 +162,8 @@ public final class ClientConfig {
             JsonObject root = new JsonObject();
             JsonObject modules = new JsonObject();
             JsonObject hud = new JsonObject();
+            JsonObject clockSettings = new JsonObject();
+            JsonObject coordinateSettings = new JsonObject();
 
             for (ClientModule module : ModuleManager.getModules()) {
                 modules.addProperty(module.getName(), module.isEnabled());
@@ -125,36 +172,34 @@ public final class ClientConfig {
             for (HudElement element : HudManager.getElements()) {
                 JsonObject settings = new JsonObject();
 
-                settings.addProperty(
-                        "anchor",
-                        element.getConfig().getAnchor().name()
-                );
-
-                settings.addProperty(
-                        "offsetX",
-                        element.getConfig().getOffsetX()
-                );
-
-                settings.addProperty(
-                        "offsetY",
-                        element.getConfig().getOffsetY()
-                );
-
-                settings.addProperty(
-                        "scale",
-                        element.getConfig().getScale()
-                );
-
-                settings.addProperty(
-                        "background",
-                        element.getConfig().hasBackground()
-                );
+                settings.addProperty("anchor", element.getConfig().getAnchor().name());
+                settings.addProperty("offsetX", element.getConfig().getOffsetX());
+                settings.addProperty("offsetY", element.getConfig().getOffsetY());
+                settings.addProperty("scale", element.getConfig().getScale());
+                settings.addProperty("background", element.getConfig().hasBackground());
 
                 hud.add(element.getModule().getName(), settings);
             }
 
+            for (ClientModule module : ModuleManager.getModules()) {
+                if (module instanceof ClockModule clock) {
+                    clockSettings.addProperty("showRealTime", clock.isShowRealTime());
+                    clockSettings.addProperty("showMinecraftTime", clock.isShowMinecraftTime());
+                    clockSettings.addProperty("showVillagerStatus", clock.isShowVillagerStatus());
+                    clockSettings.addProperty("use24HourTime", clock.isUse24HourTime());
+                }
+
+                if (module instanceof CoordinatesModule coordinates) {
+                    coordinateSettings.addProperty("showX", coordinates.isShowX());
+                    coordinateSettings.addProperty("showY", coordinates.isShowY());
+                    coordinateSettings.addProperty("showZ", coordinates.isShowZ());
+                }
+            }
+
             root.add("modules", modules);
             root.add("hud", hud);
+            root.add("clock", clockSettings);
+            root.add("coordinates", coordinateSettings);
 
             try (Writer writer = Files.newBufferedWriter(CONFIG_FILE)) {
                 GSON.toJson(root, writer);

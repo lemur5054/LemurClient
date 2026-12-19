@@ -3,6 +3,7 @@ package com.lemurclient.client.gui;
 
 import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.ModuleManager;
+import com.lemurclient.client.module.impl.ClockModule;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -64,8 +65,6 @@ public class LemurClickGui extends Screen {
             int mouseY,
             float partialTick
     ) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-
         graphics.fill(
                 panelX, panelY,
                 panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT,
@@ -232,9 +231,13 @@ public class LemurClickGui extends Screen {
                     0xFFFFFFFF
             );
 
+            String description = module instanceof ClockModule
+                    ? "Time, MC clock and villager activity"
+                    : module.getDescription();
+
             graphics.drawString(
                     font,
-                    module.getDescription(),
+                    description,
                     cardX + 12,
                     cardY + 30,
                     0xFF999999

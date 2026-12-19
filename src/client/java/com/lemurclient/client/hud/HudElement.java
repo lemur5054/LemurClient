@@ -23,11 +23,11 @@ public abstract class HudElement {
     }
 
     public int getRenderX(int screenWidth) {
-        return config.getX(screenWidth, (int) (getWidth() * config.getScale()));
+        return config.getX(screenWidth, getScaledWidth());
     }
 
     public int getRenderY(int screenHeight) {
-        return config.getY(screenHeight, (int) (getHeight() * config.getScale()));
+        return config.getY(screenHeight, getScaledHeight());
     }
 
     public int getScaledWidth() {
@@ -39,6 +39,14 @@ public abstract class HudElement {
     }
 
     public void render(GuiGraphics graphics, int screenWidth, int screenHeight) {
+        renderAt(
+                graphics,
+                getRenderX(screenWidth),
+                getRenderY(screenHeight)
+        );
+    }
+
+    public void renderAt(GuiGraphics graphics, int x, int y) {
         if (!module.isEnabled()) {
             return;
         }
@@ -46,10 +54,7 @@ public abstract class HudElement {
         float scale = config.getScale();
 
         graphics.pose().pushMatrix();
-        graphics.pose().translate(
-                getRenderX(screenWidth),
-                getRenderY(screenHeight)
-        );
+        graphics.pose().translate(x, y);
         graphics.pose().scale(scale, scale);
 
         if (config.hasBackground()) {

@@ -4,8 +4,8 @@ package com.lemurclient.client.hud;
 public class HudElementConfig {
 
     private HudAnchor anchor = HudAnchor.TOP_LEFT;
-    private int offsetX = 8;
-    private int offsetY = 8;
+    private int offsetX = 5;
+    private int offsetY = 5;
     private float scale = 1.0f;
     private boolean background = false;
 
@@ -51,8 +51,8 @@ public class HudElementConfig {
 
     public void reset() {
         anchor = HudAnchor.TOP_LEFT;
-        offsetX = 8;
-        offsetY = 8;
+        offsetX = 5;
+        offsetY = 5;
         scale = 1.0f;
         background = false;
     }

@@ -1,8 +1,13 @@
-
 package com.lemurclient.client.module;
 
 import com.lemurclient.client.hud.HudManager;
+import com.lemurclient.client.hud.elements.ClockHudElement;
+import com.lemurclient.client.hud.elements.CompassHudElement;
+import com.lemurclient.client.hud.elements.CoordinatesHudElement;
 import com.lemurclient.client.hud.elements.FpsCounterHudElement;
+import com.lemurclient.client.module.impl.ClockModule;
+import com.lemurclient.client.module.impl.CompassModule;
+import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
 
 import java.util.ArrayList;
@@ -23,26 +28,19 @@ public final class ModuleManager {
             return;
         }
 
-        register(new ClientModule(
-                "Clock",
-                "Display the current time",
-                ModuleCategory.HUD
-        ));
+        ClockModule clock = new ClockModule();
+        register(clock);
+        HudManager.register(new ClockHudElement(clock));
 
-        register(new ClientModule(
-                "Compass",
-                "Display your direction",
-                ModuleCategory.HUD
-        ));
+        CompassModule compass = new CompassModule();
+        register(compass);
+        HudManager.register(new CompassHudElement(compass));
 
-        register(new ClientModule(
-                "Coordinates",
-                "Show your coordinates",
-                ModuleCategory.HUD
-        ));
+        CoordinatesModule coordinates = new CoordinatesModule();
+        register(coordinates);
+        HudManager.register(new CoordinatesHudElement(coordinates));
 
         FpsCounterModule fpsCounter = new FpsCounterModule();
-
         register(fpsCounter);
         HudManager.register(new FpsCounterHudElement(fpsCounter));
 

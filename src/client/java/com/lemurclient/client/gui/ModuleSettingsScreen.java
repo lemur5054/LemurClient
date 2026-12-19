@@ -1,10 +1,13 @@
-
 package com.lemurclient.client.gui;
 
+import com.lemurclient.client.config.ClientConfig;
 import com.lemurclient.client.hud.HudAnchor;
 import com.lemurclient.client.hud.HudElement;
 import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.module.ClientModule;
+import com.lemurclient.client.module.impl.ClockModule;
+import com.lemurclient.client.module.impl.CompassModule;
+import com.lemurclient.client.module.impl.CoordinatesModule;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -93,6 +96,18 @@ public class ModuleSettingsScreen extends Screen {
         return 23;
     }
 
+    private int configureY() {
+        return panelY() + 45;
+    }
+
+    private int previewY() {
+        return panelY() + 105;
+    }
+
+    private int optionsY() {
+        return panelY() + 270;
+    }
+
     private void updateScale(double mouseX) {
         if (element == null) {
             return;
@@ -113,8 +128,26 @@ public class ModuleSettingsScreen extends Screen {
 
         if (element != null) {
             element.getConfig().reset();
+
+            if (module instanceof CompassModule) {
+                element.getConfig().setAnchor(HudAnchor.TOP_CENTER);
+                element.getConfig().setOffsetX(0);
+                element.getConfig().setOffsetY(8);
+            }
         }
 
+        if (module instanceof ClockModule clock) {
+            clock.setShowRealTime(true);
+            clock.setShowMinecraftTime(true);
+            clock.setShowVillagerStatus(true);
+            clock.setUse24HourTime(true);
+        }
+
+        if (module instanceof CoordinatesModule coordinates) {
+            coordinates.resetOptions();
+        }
+
+        ClientConfig.save();
         draggingScale = false;
     }
 
@@ -161,13 +194,7 @@ public class ModuleSettingsScreen extends Screen {
         int cellWidth = presetCellWidth();
         int cellHeight = presetCellHeight();
 
-        graphics.drawString(
-                font,
-                "Preset Position",
-                x,
-                y - 17,
-                0xFFFFFFFF
-        );
+        graphics.drawString(font, "Preset Position", x, y - 17, 0xFFFFFFFF);
 
         for (int i = 0; i < POSITIONS.length; i++) {
             int column = i % 3;
@@ -206,17 +233,11 @@ public class ModuleSettingsScreen extends Screen {
 
     private void renderPreview(GuiGraphics graphics) {
         int previewX = rightX();
-        int previewY = panelY() + 145;
+        int previewY = previewY();
         int previewWidth = 220;
         int previewHeight = 155;
 
-        graphics.drawString(
-                font,
-                "HUD Preview",
-                previewX,
-                previewY - 17,
-                0xFFFFFFFF
-        );
+        graphics.drawString(font, "HUD Preview", previewX, previewY - 17, 0xFFFFFFFF);
 
         graphics.fill(
                 previewX,
@@ -272,17 +293,10 @@ public class ModuleSettingsScreen extends Screen {
         graphics.pose().scale(displayScale, displayScale);
 
         if (element.getConfig().hasBackground()) {
-            graphics.fill(
-                    -2,
-                    -2,
-                    originalWidth + 2,
-                    originalHeight + 2,
-                    0x80000000
-            );
+            graphics.fill(-2, -2, originalWidth + 2, originalHeight + 2, 0x80000000);
         }
 
         element.renderPreview(graphics);
-
         graphics.pose().popMatrix();
     }
 
@@ -290,144 +304,51 @@ public class ModuleSettingsScreen extends Screen {
         float scale = element.getConfig().getScale();
         int percentage = Math.round(scale * 100);
 
-        graphics.drawString(
-                font,
-                "Size",
-                leftX(),
-                sliderY() - 20,
-                0xFFFFFFFF
-        );
-
-        graphics.drawString(
-                font,
-                percentage + "%",
-                leftX() + 190,
-                sliderY() - 20,
-                0xFFAAAAAA
-        );
+        graphics.drawString(font, "Size", leftX(), sliderY() - 20, 0xFFFFFFFF);
+        graphics.drawString(font, percentage + "%", leftX() + 190, sliderY() - 20, 0xFFAAAAAA);
 
         int trackX = leftX();
         int trackY = sliderY();
         int trackWidth = sliderWidth();
 
-        graphics.fill(
-                trackX,
-                trackY,
-                trackX + trackWidth,
-                trackY + 5,
-                0xFF555555
-        );
+        graphics.fill(trackX, trackY, trackX + trackWidth, trackY + 5, 0xFF555555);
 
-        int knobX = trackX + Math.round(
-                ((scale - 0.5f) / 2.5f) * trackWidth
-        );
+        int knobX = trackX + Math.round(((scale - 0.5f) / 2.5f) * trackWidth);
 
-        graphics.fill(
-                trackX,
-                trackY,
-                knobX,
-                trackY + 5,
-                0xFF55AAFF
-        );
-
-        graphics.fill(
-                knobX - 4,
-                trackY - 4,
-                knobX + 5,
-                trackY + 9,
-                0xFFFFFFFF
-        );
+        graphics.fill(trackX, trackY, knobX, trackY + 5, 0xFF55AAFF);
+        graphics.fill(knobX - 4, trackY - 4, knobX + 5, trackY + 9, 0xFFFFFFFF);
     }
 
     @Override
-    public void render(
-            GuiGraphics graphics,
-            int mouseX,
-            int mouseY,
-            float delta
-    ) {
-        graphics.fill(
-                0,
-                0,
-                width,
-                height,
-                0x00000000
-        );
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        graphics.fill(0, 0, width, height, 0x00000000);
 
         int left = panelX();
         int top = panelY();
 
-        graphics.fill(
-                left,
-                top,
-                left + PANEL_WIDTH,
-                top + PANEL_HEIGHT,
-                0xF0181818
-        );
+        graphics.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT, 0xF0181818);
+        graphics.renderOutline(left, top, PANEL_WIDTH, PANEL_HEIGHT, 0xFF414141);
 
-        graphics.renderOutline(
-                left,
-                top,
-                PANEL_WIDTH,
-                PANEL_HEIGHT,
-                0xFF414141
-        );
-
-        graphics.drawCenteredString(
-                font,
-                module.getName() + " Settings",
-                width / 2,
-                top + 18,
-                0xFFFFFFFF
-        );
+        graphics.drawCenteredString(font, module.getName() + " Settings", width / 2, top + 18, 0xFFFFFFFF);
 
         int toggleY = top + 45;
 
-        graphics.fill(
-                leftX(),
-                toggleY,
-                leftX() + 220,
-                toggleY + 27,
-                module.isEnabled() ? 0xFF315D3B : 0xFF414141
-        );
-
-        graphics.renderOutline(
-                leftX(),
-                toggleY,
-                220,
-                27,
-                0xFF555555
-        );
-
-        graphics.drawCenteredString(
-                font,
-                module.isEnabled() ? "MODULE: ON" : "MODULE: OFF",
-                leftX() + 110,
-                toggleY + 9,
-                0xFFFFFFFF
-        );
+        graphics.fill(leftX(), toggleY, leftX() + 220, toggleY + 27, module.isEnabled() ? 0xFF315D3B : 0xFF414141);
+        graphics.renderOutline(leftX(), toggleY, 220, 27, 0xFF555555);
+        graphics.drawCenteredString(font, module.isEnabled() ? "MODULE: ON" : "MODULE: OFF", leftX() + 110, toggleY + 9, 0xFFFFFFFF);
 
         if (element != null) {
             renderSizeSlider(graphics);
 
             int backgroundY = top + 155;
 
-            graphics.drawString(
-                    font,
-                    "Background",
-                    leftX(),
-                    backgroundY + 7,
-                    0xFFFFFFFF
-            );
-
+            graphics.drawString(font, "Background", leftX(), backgroundY + 7, 0xFFFFFFFF);
             graphics.fill(
                     leftX() + 150,
                     backgroundY,
                     leftX() + 220,
                     backgroundY + 25,
-                    element.getConfig().hasBackground()
-                            ? 0xFF315D3B
-                            : 0xFF414141
+                    element.getConfig().hasBackground() ? 0xFF315D3B : 0xFF414141
             );
 
             graphics.drawCenteredString(
@@ -440,76 +361,34 @@ public class ModuleSettingsScreen extends Screen {
 
             renderPositionPresets(graphics);
 
-            int configureY = top + 85;
-
-            graphics.fill(
-                    rightX(),
-                    configureY,
-                    rightX() + 220,
-                    configureY + 27,
-                    0xFF303F55
-            );
-
-            graphics.renderOutline(
-                    rightX(),
-                    configureY,
-                    220,
-                    27,
-                    0xFF555555
-            );
-
-            graphics.drawCenteredString(
-                    font,
-                    "Configure HUD",
-                    rightX() + 110,
-                    configureY + 9,
-                    0xFFFFFFFF
-            );
+            graphics.fill(rightX(), configureY(), rightX() + 220, configureY() + 27, 0xFF303F55);
+            graphics.renderOutline(rightX(), configureY(), 220, 27, 0xFF555555);
+            graphics.drawCenteredString(font, "Configure HUD", rightX() + 110, configureY() + 9, 0xFFFFFFFF);
 
             renderPreview(graphics);
+
+            if (module instanceof ClockModule) {
+                graphics.fill(rightX(), optionsY(), rightX() + 220, optionsY() + 25, 0xFF303F55);
+                graphics.renderOutline(rightX(), optionsY(), 220, 25, 0xFF555555);
+                graphics.drawCenteredString(font, "CLOCK OPTIONS", rightX() + 110, optionsY() + 8, 0xFFFFFFFF);
+            }
+
+            if (module instanceof CoordinatesModule) {
+                graphics.fill(rightX(), optionsY(), rightX() + 220, optionsY() + 25, 0xFF303F55);
+                graphics.renderOutline(rightX(), optionsY(), 220, 25, 0xFF555555);
+                graphics.drawCenteredString(font, "COORDINATE OPTIONS", rightX() + 110, optionsY() + 8, 0xFFFFFFFF);
+            }
         } else {
-            graphics.drawCenteredString(
-                    font,
-                    "No configurable HUD element",
-                    rightX() + 110,
-                    top + 105,
-                    0xFFAAAAAA
-            );
+            graphics.drawCenteredString(font, "No configurable HUD element", rightX() + 110, top + 105, 0xFFAAAAAA);
         }
 
         int buttonY = top + PANEL_HEIGHT - 38;
 
-        graphics.fill(
-                leftX(),
-                buttonY,
-                leftX() + 220,
-                buttonY + 25,
-                0xFF713535
-        );
+        graphics.fill(leftX(), buttonY, leftX() + 220, buttonY + 25, 0xFF713535);
+        graphics.drawCenteredString(font, "RESET SETTINGS", leftX() + 110, buttonY + 8, 0xFFFFFFFF);
 
-        graphics.drawCenteredString(
-                font,
-                "RESET SETTINGS",
-                leftX() + 110,
-                buttonY + 8,
-                0xFFFFFFFF
-        );
-
-        graphics.fill(
-                rightX(),
-                buttonY,
-                rightX() + 220,
-                buttonY + 25,
-                0xFF414141
-        );
-
-        graphics.drawCenteredString(
-                font,
-                "BACK",
-                rightX() + 110,
-                buttonY + 8,
-                0xFFFFFFFF
-        );
+        graphics.fill(rightX(), buttonY, rightX() + 220, buttonY + 25, 0xFF414141);
+        graphics.drawCenteredString(font, "BACK", rightX() + 110, buttonY + 8, 0xFFFFFFFF);
 
         super.render(graphics, mouseX, mouseY, delta);
     }
@@ -524,35 +403,35 @@ public class ModuleSettingsScreen extends Screen {
         double mouseY = click.y();
 
         int top = panelY();
-
         int toggleY = top + 45;
 
-        if (mouseX >= leftX()
-                && mouseX <= leftX() + 220
-                && mouseY >= toggleY
-                && mouseY <= toggleY + 27) {
-
+        if (mouseX >= leftX() && mouseX <= leftX() + 220
+                && mouseY >= toggleY && mouseY <= toggleY + 27) {
             module.toggle();
+            ClientConfig.save();
             return true;
         }
 
         if (element != null) {
-            int configureY = top + 85;
+            if ((module instanceof ClockModule || module instanceof CoordinatesModule)
+                    && mouseX >= rightX() && mouseX <= rightX() + 220
+                    && mouseY >= optionsY() && mouseY <= optionsY() + 25) {
+                if (module instanceof ClockModule clock) {
+                    minecraft.setScreen(new ClockSettingsScreen(clock, this));
+                } else if (module instanceof CoordinatesModule coordinates) {
+                    minecraft.setScreen(new CoordinatesSettingsScreen(coordinates, this));
+                }
+                return true;
+            }
 
-            if (mouseX >= rightX()
-                    && mouseX <= rightX() + 220
-                    && mouseY >= configureY
-                    && mouseY <= configureY + 27) {
-
+            if (mouseX >= rightX() && mouseX <= rightX() + 220
+                    && mouseY >= configureY() && mouseY <= configureY() + 27) {
                 minecraft.setScreen(new HudEditorScreen(module));
                 return true;
             }
 
-            if (mouseX >= leftX()
-                    && mouseX <= leftX() + sliderWidth()
-                    && mouseY >= sliderY() - 8
-                    && mouseY <= sliderY() + 13) {
-
+            if (mouseX >= leftX() && mouseX <= leftX() + sliderWidth()
+                    && mouseY >= sliderY() - 8 && mouseY <= sliderY() + 13) {
                 draggingScale = true;
                 updateScale(mouseX);
                 return true;
@@ -560,15 +439,10 @@ public class ModuleSettingsScreen extends Screen {
 
             int backgroundY = top + 155;
 
-            if (mouseX >= leftX() + 150
-                    && mouseX <= leftX() + 220
-                    && mouseY >= backgroundY
-                    && mouseY <= backgroundY + 25) {
-
-                element.getConfig().setBackground(
-                        !element.getConfig().hasBackground()
-                );
-
+            if (mouseX >= leftX() + 150 && mouseX <= leftX() + 220
+                    && mouseY >= backgroundY && mouseY <= backgroundY + 25) {
+                element.getConfig().setBackground(!element.getConfig().hasBackground());
+                ClientConfig.save();
                 return true;
             }
 
@@ -584,12 +458,10 @@ public class ModuleSettingsScreen extends Screen {
                 int cellX = presetX + column * cellWidth;
                 int cellY = presetY + row * cellHeight;
 
-                if (mouseX >= cellX
-                        && mouseX <= cellX + cellWidth
-                        && mouseY >= cellY
-                        && mouseY <= cellY + cellHeight) {
-
+                if (mouseX >= cellX && mouseX <= cellX + cellWidth
+                        && mouseY >= cellY && mouseY <= cellY + cellHeight) {
                     selectPosition(i);
+                    ClientConfig.save();
                     return true;
                 }
             }
@@ -597,20 +469,15 @@ public class ModuleSettingsScreen extends Screen {
 
         int buttonY = top + PANEL_HEIGHT - 38;
 
-        if (mouseX >= leftX()
-                && mouseX <= leftX() + 220
-                && mouseY >= buttonY
-                && mouseY <= buttonY + 25) {
-
+        if (mouseX >= leftX() && mouseX <= leftX() + 220
+                && mouseY >= buttonY && mouseY <= buttonY + 25) {
             resetSettings();
             return true;
         }
 
-        if (mouseX >= rightX()
-                && mouseX <= rightX() + 220
-                && mouseY >= buttonY
-                && mouseY <= buttonY + 25) {
-
+        if (mouseX >= rightX() && mouseX <= rightX() + 220
+                && mouseY >= buttonY && mouseY <= buttonY + 25) {
+            ClientConfig.save();
             minecraft.setScreen(parent);
             return true;
         }
@@ -619,11 +486,7 @@ public class ModuleSettingsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(
-            MouseButtonEvent click,
-            double dragX,
-            double dragY
-    ) {
+    public boolean mouseDragged(MouseButtonEvent click, double dragX, double dragY) {
         if (draggingScale) {
             updateScale(click.x());
             return true;
@@ -636,6 +499,7 @@ public class ModuleSettingsScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent click) {
         if (click.button() == 0) {
             draggingScale = false;
+            ClientConfig.save();
         }
 
         return super.mouseReleased(click);
@@ -643,6 +507,7 @@ public class ModuleSettingsScreen extends Screen {
 
     @Override
     public void onClose() {
+        ClientConfig.save();
         minecraft.setScreen(parent);
     }
 

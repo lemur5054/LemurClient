@@ -1,4 +1,3 @@
-
 package com.lemurclient.client;
 
 import com.lemurclient.client.config.ClientConfig;
