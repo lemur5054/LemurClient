@@ -1,13 +1,21 @@
 
 package com.lemurclient.client;
 
+import com.lemurclient.client.config.ClientConfig;
+import com.lemurclient.client.gui.HudEditorScreen;
 import com.lemurclient.client.gui.LemurClickGui;
+import com.lemurclient.client.hud.HudManager;
+import com.lemurclient.client.module.ModuleManager;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 import org.lwjgl.glfw.GLFW;
@@ -20,9 +28,17 @@ public class LemurClientClient implements ClientModInitializer {
 			);
 
 	private static KeyMapping openMenuKey;
+	private static KeyMapping openHudEditorKey;
 
 	@Override
 	public void onInitializeClient() {
+
+		ModuleManager.initialize();
+		ClientConfig.load();
+
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client ->
+				ClientConfig.save()
+		);
 
 		openMenuKey = KeyBindingHelper.registerKeyBinding(
 				new KeyMapping(
@@ -32,12 +48,42 @@ public class LemurClientClient implements ClientModInitializer {
 				)
 		);
 
+		openHudEditorKey = KeyBindingHelper.registerKeyBinding(
+				new KeyMapping(
+						"key.lemurclient.open_hud_editor",
+						GLFW.GLFW_KEY_RIGHT_CONTROL,
+						CATEGORY
+				)
+		);
+
+		HudElementRegistry.attachElementAfter(
+				VanillaHudElements.MISC_OVERLAYS,
+				Identifier.fromNamespaceAndPath("lemurclient", "hud"),
+				(graphics, deltaTracker) -> {
+					Minecraft client = Minecraft.getInstance();
+
+					HudManager.renderAll(
+							graphics,
+							client.getWindow().getGuiScaledWidth(),
+							client.getWindow().getGuiScaledHeight()
+					);
+				}
+		);
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openMenuKey.consumeClick()) {
 				if (client.screen instanceof LemurClickGui) {
 					client.setScreen(null);
 				} else {
 					client.setScreen(new LemurClickGui());
+				}
+			}
+
+			while (openHudEditorKey.consumeClick()) {
+				if (client.screen instanceof HudEditorScreen) {
+					client.setScreen(null);
+				} else {
+					client.setScreen(new HudEditorScreen());
 				}
 			}
 		});

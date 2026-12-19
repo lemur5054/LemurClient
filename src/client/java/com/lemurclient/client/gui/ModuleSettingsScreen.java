@@ -1,0 +1,653 @@
+
+package com.lemurclient.client.gui;
+
+import com.lemurclient.client.hud.HudAnchor;
+import com.lemurclient.client.hud.HudElement;
+import com.lemurclient.client.hud.HudManager;
+import com.lemurclient.client.module.ClientModule;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+public class ModuleSettingsScreen extends Screen {
+
+    private final ClientModule module;
+    private final Screen parent;
+    private final HudElement element;
+
+    private boolean draggingScale;
+
+    private static final int PANEL_WIDTH = 540;
+    private static final int PANEL_HEIGHT = 350;
+
+    private static final HudAnchor[] POSITIONS = {
+            HudAnchor.TOP_LEFT,
+            HudAnchor.TOP_CENTER,
+            HudAnchor.TOP_RIGHT,
+            HudAnchor.MIDDLE_LEFT,
+            HudAnchor.CENTER,
+            HudAnchor.MIDDLE_RIGHT,
+            HudAnchor.BOTTOM_LEFT,
+            HudAnchor.BOTTOM_CENTER,
+            HudAnchor.BOTTOM_RIGHT
+    };
+
+    private static final String[] POSITION_NAMES = {
+            "Top Left",
+            "Top Center",
+            "Top Right",
+            "Middle Left",
+            "Center",
+            "Middle Right",
+            "Bottom Left",
+            "Bottom Center",
+            "Bottom Right"
+    };
+
+    public ModuleSettingsScreen(ClientModule module, Screen parent) {
+        super(Component.literal(module.getName() + " Settings"));
+        this.module = module;
+        this.parent = parent;
+
+        this.element = HudManager.getElements().stream()
+                .filter(existing -> existing.getModule() == module)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private int panelX() {
+        return (width - PANEL_WIDTH) / 2;
+    }
+
+    private int panelY() {
+        return (height - PANEL_HEIGHT) / 2;
+    }
+
+    private int leftX() {
+        return panelX() + 30;
+    }
+
+    private int rightX() {
+        return panelX() + 290;
+    }
+
+    private int sliderY() {
+        return panelY() + 115;
+    }
+
+    private int sliderWidth() {
+        return 220;
+    }
+
+    private int presetY() {
+        return panelY() + 235;
+    }
+
+    private int presetCellWidth() {
+        return 220 / 3;
+    }
+
+    private int presetCellHeight() {
+        return 23;
+    }
+
+    private void updateScale(double mouseX) {
+        if (element == null) {
+            return;
+        }
+
+        double progress = Math.max(0.0, Math.min(
+                1.0,
+                (mouseX - leftX()) / sliderWidth()
+        ));
+
+        element.getConfig().setScale(
+                (float) (0.5 + progress * 2.5)
+        );
+    }
+
+    private void resetSettings() {
+        module.setEnabled(false);
+
+        if (element != null) {
+            element.getConfig().reset();
+        }
+
+        draggingScale = false;
+    }
+
+    private void selectPosition(int index) {
+        if (element == null || index < 0 || index >= POSITIONS.length) {
+            return;
+        }
+
+        HudAnchor anchor = POSITIONS[index];
+
+        element.getConfig().setAnchor(anchor);
+
+        boolean centeredX =
+                anchor == HudAnchor.TOP_CENTER
+                        || anchor == HudAnchor.CENTER
+                        || anchor == HudAnchor.BOTTOM_CENTER;
+
+        boolean centeredY =
+                anchor == HudAnchor.MIDDLE_LEFT
+                        || anchor == HudAnchor.CENTER
+                        || anchor == HudAnchor.MIDDLE_RIGHT;
+
+        element.getConfig().setOffsetX(centeredX ? 0 : 8);
+        element.getConfig().setOffsetY(centeredY ? 0 : 8);
+    }
+
+    private int getSelectedPosition() {
+        if (element == null) {
+            return 0;
+        }
+
+        for (int i = 0; i < POSITIONS.length; i++) {
+            if (element.getConfig().getAnchor() == POSITIONS[i]) {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
+    private void renderPositionPresets(GuiGraphics graphics) {
+        int x = leftX();
+        int y = presetY();
+        int cellWidth = presetCellWidth();
+        int cellHeight = presetCellHeight();
+
+        graphics.drawString(
+                font,
+                "Preset Position",
+                x,
+                y - 17,
+                0xFFFFFFFF
+        );
+
+        for (int i = 0; i < POSITIONS.length; i++) {
+            int column = i % 3;
+            int row = i / 3;
+
+            int cellX = x + column * cellWidth;
+            int cellY = y + row * cellHeight;
+
+            boolean selected = getSelectedPosition() == i;
+
+            graphics.fill(
+                    cellX,
+                    cellY,
+                    cellX + cellWidth,
+                    cellY + cellHeight,
+                    selected ? 0xFF315D3B : 0xFF303030
+            );
+
+            graphics.renderOutline(
+                    cellX,
+                    cellY,
+                    cellWidth,
+                    cellHeight,
+                    selected ? 0xFF65B875 : 0xFF555555
+            );
+
+            graphics.drawCenteredString(
+                    font,
+                    POSITION_NAMES[i],
+                    cellX + cellWidth / 2,
+                    cellY + 8,
+                    0xFFFFFFFF
+            );
+        }
+    }
+
+    private void renderPreview(GuiGraphics graphics) {
+        int previewX = rightX();
+        int previewY = panelY() + 145;
+        int previewWidth = 220;
+        int previewHeight = 155;
+
+        graphics.drawString(
+                font,
+                "HUD Preview",
+                previewX,
+                previewY - 17,
+                0xFFFFFFFF
+        );
+
+        graphics.fill(
+                previewX,
+                previewY,
+                previewX + previewWidth,
+                previewY + previewHeight,
+                0xFF252525
+        );
+
+        graphics.renderOutline(
+                previewX,
+                previewY,
+                previewWidth,
+                previewHeight,
+                0xFF555555
+        );
+
+        if (element == null) {
+            graphics.drawCenteredString(
+                    font,
+                    "No HUD element",
+                    previewX + previewWidth / 2,
+                    previewY + previewHeight / 2,
+                    0xFFAAAAAA
+            );
+            return;
+        }
+
+        int originalWidth = element.getWidth();
+        int originalHeight = element.getHeight();
+
+        if (originalWidth <= 0 || originalHeight <= 0) {
+            return;
+        }
+
+        float scale = element.getConfig().getScale();
+
+        float fitScale = Math.min(
+                (float) (previewWidth - 20) / originalWidth,
+                (float) (previewHeight - 20) / originalHeight
+        );
+
+        float displayScale = Math.min(scale, fitScale);
+
+        int displayWidth = Math.round(originalWidth * displayScale);
+        int displayHeight = Math.round(originalHeight * displayScale);
+
+        int displayX = previewX + (previewWidth - displayWidth) / 2;
+        int displayY = previewY + (previewHeight - displayHeight) / 2;
+
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(displayX, displayY);
+        graphics.pose().scale(displayScale, displayScale);
+
+        if (element.getConfig().hasBackground()) {
+            graphics.fill(
+                    -2,
+                    -2,
+                    originalWidth + 2,
+                    originalHeight + 2,
+                    0x80000000
+            );
+        }
+
+        element.renderPreview(graphics);
+
+        graphics.pose().popMatrix();
+    }
+
+    private void renderSizeSlider(GuiGraphics graphics) {
+        float scale = element.getConfig().getScale();
+        int percentage = Math.round(scale * 100);
+
+        graphics.drawString(
+                font,
+                "Size",
+                leftX(),
+                sliderY() - 20,
+                0xFFFFFFFF
+        );
+
+        graphics.drawString(
+                font,
+                percentage + "%",
+                leftX() + 190,
+                sliderY() - 20,
+                0xFFAAAAAA
+        );
+
+        int trackX = leftX();
+        int trackY = sliderY();
+        int trackWidth = sliderWidth();
+
+        graphics.fill(
+                trackX,
+                trackY,
+                trackX + trackWidth,
+                trackY + 5,
+                0xFF555555
+        );
+
+        int knobX = trackX + Math.round(
+                ((scale - 0.5f) / 2.5f) * trackWidth
+        );
+
+        graphics.fill(
+                trackX,
+                trackY,
+                knobX,
+                trackY + 5,
+                0xFF55AAFF
+        );
+
+        graphics.fill(
+                knobX - 4,
+                trackY - 4,
+                knobX + 5,
+                trackY + 9,
+                0xFFFFFFFF
+        );
+    }
+
+    @Override
+    public void render(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float delta
+    ) {
+        graphics.fill(
+                0,
+                0,
+                width,
+                height,
+                0x00000000
+        );
+
+        int left = panelX();
+        int top = panelY();
+
+        graphics.fill(
+                left,
+                top,
+                left + PANEL_WIDTH,
+                top + PANEL_HEIGHT,
+                0xF0181818
+        );
+
+        graphics.renderOutline(
+                left,
+                top,
+                PANEL_WIDTH,
+                PANEL_HEIGHT,
+                0xFF414141
+        );
+
+        graphics.drawCenteredString(
+                font,
+                module.getName() + " Settings",
+                width / 2,
+                top + 18,
+                0xFFFFFFFF
+        );
+
+        int toggleY = top + 45;
+
+        graphics.fill(
+                leftX(),
+                toggleY,
+                leftX() + 220,
+                toggleY + 27,
+                module.isEnabled() ? 0xFF315D3B : 0xFF414141
+        );
+
+        graphics.renderOutline(
+                leftX(),
+                toggleY,
+                220,
+                27,
+                0xFF555555
+        );
+
+        graphics.drawCenteredString(
+                font,
+                module.isEnabled() ? "MODULE: ON" : "MODULE: OFF",
+                leftX() + 110,
+                toggleY + 9,
+                0xFFFFFFFF
+        );
+
+        if (element != null) {
+            renderSizeSlider(graphics);
+
+            int backgroundY = top + 155;
+
+            graphics.drawString(
+                    font,
+                    "Background",
+                    leftX(),
+                    backgroundY + 7,
+                    0xFFFFFFFF
+            );
+
+            graphics.fill(
+                    leftX() + 150,
+                    backgroundY,
+                    leftX() + 220,
+                    backgroundY + 25,
+                    element.getConfig().hasBackground()
+                            ? 0xFF315D3B
+                            : 0xFF414141
+            );
+
+            graphics.drawCenteredString(
+                    font,
+                    element.getConfig().hasBackground() ? "ON" : "OFF",
+                    leftX() + 185,
+                    backgroundY + 8,
+                    0xFFFFFFFF
+            );
+
+            renderPositionPresets(graphics);
+
+            int configureY = top + 85;
+
+            graphics.fill(
+                    rightX(),
+                    configureY,
+                    rightX() + 220,
+                    configureY + 27,
+                    0xFF303F55
+            );
+
+            graphics.renderOutline(
+                    rightX(),
+                    configureY,
+                    220,
+                    27,
+                    0xFF555555
+            );
+
+            graphics.drawCenteredString(
+                    font,
+                    "Configure HUD",
+                    rightX() + 110,
+                    configureY + 9,
+                    0xFFFFFFFF
+            );
+
+            renderPreview(graphics);
+        } else {
+            graphics.drawCenteredString(
+                    font,
+                    "No configurable HUD element",
+                    rightX() + 110,
+                    top + 105,
+                    0xFFAAAAAA
+            );
+        }
+
+        int buttonY = top + PANEL_HEIGHT - 38;
+
+        graphics.fill(
+                leftX(),
+                buttonY,
+                leftX() + 220,
+                buttonY + 25,
+                0xFF713535
+        );
+
+        graphics.drawCenteredString(
+                font,
+                "RESET SETTINGS",
+                leftX() + 110,
+                buttonY + 8,
+                0xFFFFFFFF
+        );
+
+        graphics.fill(
+                rightX(),
+                buttonY,
+                rightX() + 220,
+                buttonY + 25,
+                0xFF414141
+        );
+
+        graphics.drawCenteredString(
+                font,
+                "BACK",
+                rightX() + 110,
+                buttonY + 8,
+                0xFFFFFFFF
+        );
+
+        super.render(graphics, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
+        if (click.button() != 0) {
+            return super.mouseClicked(click, doubleClick);
+        }
+
+        double mouseX = click.x();
+        double mouseY = click.y();
+
+        int top = panelY();
+
+        int toggleY = top + 45;
+
+        if (mouseX >= leftX()
+                && mouseX <= leftX() + 220
+                && mouseY >= toggleY
+                && mouseY <= toggleY + 27) {
+
+            module.toggle();
+            return true;
+        }
+
+        if (element != null) {
+            int configureY = top + 85;
+
+            if (mouseX >= rightX()
+                    && mouseX <= rightX() + 220
+                    && mouseY >= configureY
+                    && mouseY <= configureY + 27) {
+
+                minecraft.setScreen(new HudEditorScreen(module));
+                return true;
+            }
+
+            if (mouseX >= leftX()
+                    && mouseX <= leftX() + sliderWidth()
+                    && mouseY >= sliderY() - 8
+                    && mouseY <= sliderY() + 13) {
+
+                draggingScale = true;
+                updateScale(mouseX);
+                return true;
+            }
+
+            int backgroundY = top + 155;
+
+            if (mouseX >= leftX() + 150
+                    && mouseX <= leftX() + 220
+                    && mouseY >= backgroundY
+                    && mouseY <= backgroundY + 25) {
+
+                element.getConfig().setBackground(
+                        !element.getConfig().hasBackground()
+                );
+
+                return true;
+            }
+
+            int presetX = leftX();
+            int presetY = presetY();
+            int cellWidth = presetCellWidth();
+            int cellHeight = presetCellHeight();
+
+            for (int i = 0; i < POSITIONS.length; i++) {
+                int column = i % 3;
+                int row = i / 3;
+
+                int cellX = presetX + column * cellWidth;
+                int cellY = presetY + row * cellHeight;
+
+                if (mouseX >= cellX
+                        && mouseX <= cellX + cellWidth
+                        && mouseY >= cellY
+                        && mouseY <= cellY + cellHeight) {
+
+                    selectPosition(i);
+                    return true;
+                }
+            }
+        }
+
+        int buttonY = top + PANEL_HEIGHT - 38;
+
+        if (mouseX >= leftX()
+                && mouseX <= leftX() + 220
+                && mouseY >= buttonY
+                && mouseY <= buttonY + 25) {
+
+            resetSettings();
+            return true;
+        }
+
+        if (mouseX >= rightX()
+                && mouseX <= rightX() + 220
+                && mouseY >= buttonY
+                && mouseY <= buttonY + 25) {
+
+            minecraft.setScreen(parent);
+            return true;
+        }
+
+        return super.mouseClicked(click, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(
+            MouseButtonEvent click,
+            double dragX,
+            double dragY
+    ) {
+        if (draggingScale) {
+            updateScale(click.x());
+            return true;
+        }
+
+        return super.mouseDragged(click, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent click) {
+        if (click.button() == 0) {
+            draggingScale = false;
+        }
+
+        return super.mouseReleased(click);
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.setScreen(parent);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

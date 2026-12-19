@@ -1,14 +1,17 @@
 
 package com.lemurclient.client.gui;
 
+import com.lemurclient.client.module.ClientModule;
+import com.lemurclient.client.module.ModuleManager;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 
 public class LemurClickGui extends Screen {
@@ -21,27 +24,6 @@ public class LemurClickGui extends Screen {
             "All", "HUD", "Visual", "Utility", "Player"
     };
 
-    private static final String[] MODULES = {
-            "FPS Counter", "Coordinates", "Compass", "Clock"
-    };
-
-    private static final String[] DESCRIPTIONS = {
-            "Display your current FPS",
-            "Show your coordinates",
-            "Direction and orientation",
-            "Display the current time"
-    };
-
-    private static final String[] MODULE_CATEGORIES = {
-            "HUD", "HUD", "HUD", "HUD"
-    };
-
-    // All modules start disabled.
-    private static final boolean[] MODULE_ENABLED = {
-            false, false, false, false
-    };
-
-    // When enabled, active modules appear first.
     private static boolean enabledModulesOnTop = false;
 
     private int panelX;
@@ -52,6 +34,7 @@ public class LemurClickGui extends Screen {
 
     public LemurClickGui() {
         super(Component.literal("Lemur Client"));
+        ModuleManager.initialize();
     }
 
     @Override
@@ -59,7 +42,6 @@ public class LemurClickGui extends Screen {
         panelX = (width - PANEL_WIDTH) / 2;
         panelY = (height - PANEL_HEIGHT) / 2;
 
-        // Search box in the top-right header.
         searchBox = new EditBox(
                 font,
                 panelX + PANEL_WIDTH - 240,
@@ -84,7 +66,6 @@ public class LemurClickGui extends Screen {
     ) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
 
-        // Main panel.
         graphics.fill(
                 panelX, panelY,
                 panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT,
@@ -97,7 +78,6 @@ public class LemurClickGui extends Screen {
                 0xFF414141
         );
 
-        // Header.
         graphics.fill(
                 panelX, panelY,
                 panelX + PANEL_WIDTH, panelY + 45,
@@ -110,7 +90,6 @@ public class LemurClickGui extends Screen {
                 0xFFFFFFFF
         );
 
-        // Sidebar.
         graphics.fill(
                 panelX, panelY + 45,
                 panelX + SIDEBAR_WIDTH, panelY + PANEL_HEIGHT,
@@ -129,10 +108,8 @@ public class LemurClickGui extends Screen {
                 0xFF888888
         );
 
-        // Category buttons.
         for (int i = 0; i < CATEGORIES.length; i++) {
             int buttonY = panelY + 65 + i * 31;
-
             boolean selected = selectedCategory.equals(CATEGORIES[i]);
 
             graphics.fill(
@@ -148,11 +125,33 @@ public class LemurClickGui extends Screen {
             );
         }
 
+        int editorX = panelX + 10;
+        int editorY = panelY + 65 + CATEGORIES.length * 31 + 10;
+
+        graphics.fill(
+                editorX, editorY,
+                editorX + SIDEBAR_WIDTH - 20, editorY + 25,
+                0xFF303F55
+        );
+
+        graphics.renderOutline(
+                editorX, editorY,
+                SIDEBAR_WIDTH - 20, 25,
+                0xFF505050
+        );
+
+        graphics.drawCenteredString(
+                font,
+                "HUD EDITOR",
+                editorX + (SIDEBAR_WIDTH - 20) / 2,
+                editorY + 9,
+                0xFFFFFFFF
+        );
+
         String search = searchBox.getValue()
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
-        // Content heading.
         graphics.drawString(
                 font,
                 search.isEmpty() ? selectedCategory : "Search results",
@@ -171,18 +170,13 @@ public class LemurClickGui extends Screen {
                 0xFF999999
         );
 
-        // ON TOP toggle.
         int sortX = panelX + PANEL_WIDTH - 145;
         int sortY = panelY + 58;
-
-        int sortColor = enabledModulesOnTop
-                ? 0xFF315D3B
-                : 0xFF303030;
 
         graphics.fill(
                 sortX, sortY,
                 sortX + 125, sortY + 22,
-                sortColor
+                enabledModulesOnTop ? 0xFF315D3B : 0xFF303030
         );
 
         graphics.renderOutline(
@@ -199,7 +193,6 @@ public class LemurClickGui extends Screen {
                 0xFFFFFFFF
         );
 
-        // Module cards.
         int contentX = panelX + SIDEBAR_WIDTH + 20;
         int contentY = panelY + 100;
 
@@ -208,10 +201,10 @@ public class LemurClickGui extends Screen {
         int horizontalGap = 15;
         int verticalGap = 15;
 
-        Integer[] visibleModules = getVisibleModules(search);
+        List<ClientModule> visibleModules = getVisibleModules(search);
 
-        for (int position = 0; position < visibleModules.length; position++) {
-            int i = visibleModules[position];
+        for (int position = 0; position < visibleModules.size(); position++) {
+            ClientModule module = visibleModules.get(position);
 
             int column = position % 2;
             int row = position / 2;
@@ -232,39 +225,62 @@ public class LemurClickGui extends Screen {
             );
 
             graphics.drawString(
-                    font, MODULES[i],
-                    cardX + 12, cardY + 13,
+                    font,
+                    module.getName(),
+                    cardX + 12,
+                    cardY + 13,
                     0xFFFFFFFF
             );
 
             graphics.drawString(
-                    font, DESCRIPTIONS[i],
-                    cardX + 12, cardY + 30,
+                    font,
+                    module.getDescription(),
+                    cardX + 12,
+                    cardY + 30,
                     0xFF999999
             );
 
             graphics.fill(
-                    cardX + cardWidth - 65, cardY + 55,
-                    cardX + cardWidth - 13, cardY + 78,
-                    MODULE_ENABLED[i] ? 0xFF315D3B : 0xFF414141
+                    cardX + 12,
+                    cardY + 55,
+                    cardX + 82,
+                    cardY + 78,
+                    0xFF414141
             );
 
-            graphics.drawString(
+            graphics.drawCenteredString(
                     font,
-                    MODULE_ENABLED[i] ? "ON" : "OFF",
-                    cardX + cardWidth - 49,
+                    "SETTINGS",
+                    cardX + 47,
+                    cardY + 63,
+                    0xFFFFFFFF
+            );
+
+            graphics.fill(
+                    cardX + cardWidth - 65,
+                    cardY + 55,
+                    cardX + cardWidth - 13,
+                    cardY + 78,
+                    module.isEnabled() ? 0xFF315D3B : 0xFF414141
+            );
+
+            graphics.drawCenteredString(
+                    font,
+                    module.isEnabled() ? "ON" : "OFF",
+                    cardX + cardWidth - 39,
                     cardY + 63,
                     0xFFFFFFFF
             );
         }
 
-        if (visibleModules.length == 0) {
+        if (visibleModules.isEmpty()) {
             graphics.drawString(
                     font,
                     search.isEmpty()
                             ? "No modules in this category yet."
                             : "No modules found.",
-                    contentX, contentY + 10,
+                    contentX,
+                    contentY + 10,
                     0xFF999999
             );
         }
@@ -272,50 +288,34 @@ public class LemurClickGui extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    private boolean matchesModule(int index, String search) {
-        boolean matchesCategory = search.isEmpty()
-                ? selectedCategory.equals("All")
-                || MODULE_CATEGORIES[index].equals(selectedCategory)
-                : true;
+    private List<ClientModule> getVisibleModules(String search) {
+        return ModuleManager.getModules().stream()
+                .filter(module -> {
+                    boolean categoryMatches =
+                            !search.isEmpty()
+                                    || selectedCategory.equals("All")
+                                    || module.getCategory().getDisplayName()
+                                    .equals(selectedCategory);
 
-        boolean matchesSearch = search.isEmpty()
-                || MODULES[index].toLowerCase(Locale.ROOT).contains(search)
-                || DESCRIPTIONS[index].toLowerCase(Locale.ROOT).contains(search)
-                || MODULE_CATEGORIES[index].toLowerCase(Locale.ROOT).contains(search);
+                    boolean searchMatches =
+                            search.isEmpty()
+                                    || module.getName().toLowerCase(Locale.ROOT).contains(search)
+                                    || module.getDescription().toLowerCase(Locale.ROOT).contains(search)
+                                    || module.getCategory().getDisplayName()
+                                    .toLowerCase(Locale.ROOT).contains(search);
 
-        return matchesCategory && matchesSearch;
-    }
-
-    private Integer[] getVisibleModules(String search) {
-        Integer[] visible = new Integer[MODULES.length];
-        int count = 0;
-
-        for (int i = 0; i < MODULES.length; i++) {
-            if (matchesModule(i, search)) {
-                visible[count++] = i;
-            }
-        }
-
-        visible = Arrays.copyOf(visible, count);
-
-        Comparator<Integer> alphabetical =
-                Comparator.comparing(
-                        index -> MODULES[index],
-                        String.CASE_INSENSITIVE_ORDER
-                );
-
-        if (enabledModulesOnTop) {
-            Arrays.sort(
-                    visible,
-                    Comparator.<Integer, Boolean>comparing(
-                            index -> !MODULE_ENABLED[index]
-                    ).thenComparing(alphabetical)
-            );
-        } else {
-            Arrays.sort(visible, alphabetical);
-        }
-
-        return visible;
+                    return categoryMatches && searchMatches;
+                })
+                .sorted(
+                        Comparator.comparing(
+                                (ClientModule module) ->
+                                        enabledModulesOnTop && !module.isEnabled()
+                        ).thenComparing(
+                                ClientModule::getName,
+                                String.CASE_INSENSITIVE_ORDER
+                        )
+                )
+                .toList();
     }
 
     @Override
@@ -323,10 +323,8 @@ public class LemurClickGui extends Screen {
         double mouseX = click.x();
         double mouseY = click.y();
 
-        // Let Minecraft process the click first.
         boolean handled = super.mouseClicked(click, doubled);
 
-        // If the click was outside the search box, remove its focus.
         boolean clickedSearch =
                 mouseX >= searchBox.getX()
                         && mouseX <= searchBox.getX() + searchBox.getWidth()
@@ -346,7 +344,6 @@ public class LemurClickGui extends Screen {
             return false;
         }
 
-        // Category selection.
         for (int i = 0; i < CATEGORIES.length; i++) {
             int buttonY = panelY + 65 + i * 31;
 
@@ -360,7 +357,18 @@ public class LemurClickGui extends Screen {
             }
         }
 
-        // ON TOP toggle.
+        int editorX = panelX + 10;
+        int editorY = panelY + 65 + CATEGORIES.length * 31 + 10;
+
+        if (mouseX >= editorX
+                && mouseX <= editorX + SIDEBAR_WIDTH - 20
+                && mouseY >= editorY
+                && mouseY <= editorY + 25) {
+
+            minecraft.setScreen(new HudEditorScreen());
+            return true;
+        }
+
         int sortX = panelX + PANEL_WIDTH - 145;
         int sortY = panelY + 58;
 
@@ -371,12 +379,11 @@ public class LemurClickGui extends Screen {
             return true;
         }
 
-        // Module toggles.
         String search = searchBox.getValue()
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
-        Integer[] visibleModules = getVisibleModules(search);
+        List<ClientModule> visibleModules = getVisibleModules(search);
 
         int contentX = panelX + SIDEBAR_WIDTH + 20;
         int contentY = panelY + 100;
@@ -385,8 +392,8 @@ public class LemurClickGui extends Screen {
         int horizontalGap = 15;
         int verticalGap = 15;
 
-        for (int position = 0; position < visibleModules.length; position++) {
-            int i = visibleModules[position];
+        for (int position = 0; position < visibleModules.size(); position++) {
+            ClientModule module = visibleModules.get(position);
 
             int column = position % 2;
             int row = position / 2;
@@ -394,12 +401,19 @@ public class LemurClickGui extends Screen {
             int cardX = contentX + column * (cardWidth + horizontalGap);
             int cardY = contentY + row * (90 + verticalGap);
 
+            if (mouseX >= cardX + 12 && mouseX <= cardX + 82
+                    && mouseY >= cardY + 55 && mouseY <= cardY + 78) {
+
+                minecraft.setScreen(new ModuleSettingsScreen(module, this));
+                return true;
+            }
+
             if (mouseX >= cardX + cardWidth - 65
                     && mouseX <= cardX + cardWidth - 13
                     && mouseY >= cardY + 55
                     && mouseY <= cardY + 78) {
 
-                MODULE_ENABLED[i] = !MODULE_ENABLED[i];
+                module.toggle();
                 return true;
             }
         }
