@@ -1,4 +1,3 @@
-
 package com.lemurclient.client.module;
 
 import com.lemurclient.client.hud.HudManager;
@@ -6,10 +5,12 @@ import com.lemurclient.client.hud.elements.ClockHudElement;
 import com.lemurclient.client.hud.elements.CompassHudElement;
 import com.lemurclient.client.hud.elements.CoordinatesHudElement;
 import com.lemurclient.client.hud.elements.FpsCounterHudElement;
+import com.lemurclient.client.hud.elements.SpeedHudElement;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
+import com.lemurclient.client.module.impl.SpeedModule;
 import com.lemurclient.client.module.impl.StatusEffectsModule;
 
 import java.util.ArrayList;
@@ -45,6 +46,10 @@ public final class ModuleManager {
         FpsCounterModule fpsCounter = new FpsCounterModule();
         register(fpsCounter);
         HudManager.register(new FpsCounterHudElement(fpsCounter));
+
+        SpeedModule speed = new SpeedModule();
+        register(speed);
+        HudManager.register(new SpeedHudElement(speed));
 
         StatusEffectsModule statusEffects = new StatusEffectsModule();
         register(statusEffects);

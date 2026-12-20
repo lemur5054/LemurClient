@@ -1,3 +1,4 @@
+
 package com.lemurclient.client.gui;
 
 import com.lemurclient.client.config.ClientConfig;
@@ -8,6 +9,7 @@ import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
+import com.lemurclient.client.module.impl.FpsCounterModule;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -100,27 +102,46 @@ public class ModuleSettingsScreen extends Screen {
         return panelY() + 45;
     }
 
-    private int previewY() {
-        return panelY() + 105;
+    private int optionsY() {
+        return configureY() + 35;
     }
 
-    private int optionsY() {
-        return panelY() + 270;
+    private int previewY() {
+        return panelY() + 145;
+    }
+
+    private boolean hasOptions() {
+        return module instanceof ClockModule
+                || module instanceof CoordinatesModule
+                || module instanceof FpsCounterModule;
+    }
+
+    private void openOptions() {
+        if (module instanceof ClockModule clock) {
+            minecraft.setScreen(new ClockSettingsScreen(clock, this));
+        } else if (module instanceof CoordinatesModule coordinates) {
+            minecraft.setScreen(new CoordinatesSettingsScreen(coordinates, this));
+        } else if (module instanceof FpsCounterModule fps) {
+            minecraft.setScreen(new FpsSettingsScreen(fps, this));
+        }
+    }
+
+    private String getOptionsLabel() {
+        if (module instanceof ClockModule) return "CLOCK OPTIONS";
+        if (module instanceof CoordinatesModule) return "COORDINATE OPTIONS";
+        if (module instanceof FpsCounterModule) return "FPS OPTIONS";
+        return "OPTIONS";
     }
 
     private void updateScale(double mouseX) {
-        if (element == null) {
-            return;
-        }
+        if (element == null) return;
 
         double progress = Math.max(0.0, Math.min(
                 1.0,
                 (mouseX - leftX()) / sliderWidth()
         ));
 
-        element.getConfig().setScale(
-                (float) (0.5 + progress * 2.5)
-        );
+        element.getConfig().setScale((float) (0.5 + progress * 2.5));
     }
 
     private void resetSettings() {
@@ -147,17 +168,18 @@ public class ModuleSettingsScreen extends Screen {
             coordinates.resetOptions();
         }
 
+        if (module instanceof FpsCounterModule fps) {
+            fps.resetOptions();
+        }
+
         ClientConfig.save();
         draggingScale = false;
     }
 
     private void selectPosition(int index) {
-        if (element == null || index < 0 || index >= POSITIONS.length) {
-            return;
-        }
+        if (element == null || index < 0 || index >= POSITIONS.length) return;
 
         HudAnchor anchor = POSITIONS[index];
-
         element.getConfig().setAnchor(anchor);
 
         boolean centeredX =
@@ -175,14 +197,10 @@ public class ModuleSettingsScreen extends Screen {
     }
 
     private int getSelectedPosition() {
-        if (element == null) {
-            return 0;
-        }
+        if (element == null) return 0;
 
         for (int i = 0; i < POSITIONS.length; i++) {
-            if (element.getConfig().getAnchor() == POSITIONS[i]) {
-                return i;
-            }
+            if (element.getConfig().getAnchor() == POSITIONS[i]) return i;
         }
 
         return 0;
@@ -269,9 +287,7 @@ public class ModuleSettingsScreen extends Screen {
         int originalWidth = element.getWidth();
         int originalHeight = element.getHeight();
 
-        if (originalWidth <= 0 || originalHeight <= 0) {
-            return;
-        }
+        if (originalWidth <= 0 || originalHeight <= 0) return;
 
         float scale = element.getConfig().getScale();
 
@@ -319,6 +335,18 @@ public class ModuleSettingsScreen extends Screen {
         graphics.fill(knobX - 4, trackY - 4, knobX + 5, trackY + 9, 0xFFFFFFFF);
     }
 
+    private void renderOptionsButton(GuiGraphics graphics) {
+        graphics.fill(rightX(), optionsY(), rightX() + 220, optionsY() + 25, 0xFF303F55);
+        graphics.renderOutline(rightX(), optionsY(), 220, 25, 0xFF555555);
+        graphics.drawCenteredString(
+                font,
+                getOptionsLabel(),
+                rightX() + 110,
+                optionsY() + 8,
+                0xFFFFFFFF
+        );
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, width, height, 0x00000000);
@@ -363,24 +391,16 @@ public class ModuleSettingsScreen extends Screen {
 
             graphics.fill(rightX(), configureY(), rightX() + 220, configureY() + 27, 0xFF303F55);
             graphics.renderOutline(rightX(), configureY(), 220, 27, 0xFF555555);
-            graphics.drawCenteredString(font, "Configure HUD", rightX() + 110, configureY() + 9, 0xFFFFFFFF);
-
-            renderPreview(graphics);
-
-            if (module instanceof ClockModule) {
-                graphics.fill(rightX(), optionsY(), rightX() + 220, optionsY() + 25, 0xFF303F55);
-                graphics.renderOutline(rightX(), optionsY(), 220, 25, 0xFF555555);
-                graphics.drawCenteredString(font, "CLOCK OPTIONS", rightX() + 110, optionsY() + 8, 0xFFFFFFFF);
-            }
-
-            if (module instanceof CoordinatesModule) {
-                graphics.fill(rightX(), optionsY(), rightX() + 220, optionsY() + 25, 0xFF303F55);
-                graphics.renderOutline(rightX(), optionsY(), 220, 25, 0xFF555555);
-                graphics.drawCenteredString(font, "COORDINATE OPTIONS", rightX() + 110, optionsY() + 8, 0xFFFFFFFF);
-            }
+            graphics.drawCenteredString(font, "Edit HUD Layout", rightX() + 110, configureY() + 9, 0xFFFFFFFF);
         } else {
             graphics.drawCenteredString(font, "No configurable HUD element", rightX() + 110, top + 105, 0xFFAAAAAA);
         }
+
+        if (hasOptions()) {
+            renderOptionsButton(graphics);
+        }
+
+        renderPreview(graphics);
 
         int buttonY = top + PANEL_HEIGHT - 38;
 
@@ -412,18 +432,14 @@ public class ModuleSettingsScreen extends Screen {
             return true;
         }
 
-        if (element != null) {
-            if ((module instanceof ClockModule || module instanceof CoordinatesModule)
-                    && mouseX >= rightX() && mouseX <= rightX() + 220
-                    && mouseY >= optionsY() && mouseY <= optionsY() + 25) {
-                if (module instanceof ClockModule clock) {
-                    minecraft.setScreen(new ClockSettingsScreen(clock, this));
-                } else if (module instanceof CoordinatesModule coordinates) {
-                    minecraft.setScreen(new CoordinatesSettingsScreen(coordinates, this));
-                }
-                return true;
-            }
+        if (hasOptions()
+                && mouseX >= rightX() && mouseX <= rightX() + 220
+                && mouseY >= optionsY() && mouseY <= optionsY() + 25) {
+            openOptions();
+            return true;
+        }
 
+        if (element != null) {
             if (mouseX >= rightX() && mouseX <= rightX() + 220
                     && mouseY >= configureY() && mouseY <= configureY() + 27) {
                 minecraft.setScreen(new HudEditorScreen(module));

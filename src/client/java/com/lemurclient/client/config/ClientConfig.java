@@ -11,6 +11,7 @@ import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.ModuleManager;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
+import com.lemurclient.client.module.impl.FpsCounterModule;
 
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -149,6 +150,30 @@ public final class ClientConfig {
                     }
                 }
             }
+
+            if (root.has("fps") && root.get("fps").isJsonObject()) {
+                JsonObject fpsSettings = root.getAsJsonObject("fps");
+
+                FpsCounterModule fps = ModuleManager.getModules().stream()
+                        .filter(module -> module instanceof FpsCounterModule)
+                        .map(module -> (FpsCounterModule) module)
+                        .findFirst()
+                        .orElse(null);
+
+                if (fps != null) {
+                    if (fpsSettings.has("showAverageFps")) {
+                        fps.setShowAverageFps(fpsSettings.get("showAverageFps").getAsBoolean());
+                    }
+
+                    if (fpsSettings.has("showOnePercentLow")) {
+                        fps.setShowOnePercentLow(fpsSettings.get("showOnePercentLow").getAsBoolean());
+                    }
+
+                    if (fpsSettings.has("showHalfPercentLow")) {
+                        fps.setShowHalfPercentLow(fpsSettings.get("showHalfPercentLow").getAsBoolean());
+                    }
+                }
+            }
         } catch (Exception exception) {
             System.err.println("Could not load Lemur Client configuration: "
                     + exception.getMessage());
@@ -164,6 +189,7 @@ public final class ClientConfig {
             JsonObject hud = new JsonObject();
             JsonObject clockSettings = new JsonObject();
             JsonObject coordinateSettings = new JsonObject();
+            JsonObject fpsSettings = new JsonObject();
 
             for (ClientModule module : ModuleManager.getModules()) {
                 modules.addProperty(module.getName(), module.isEnabled());
@@ -194,12 +220,19 @@ public final class ClientConfig {
                     coordinateSettings.addProperty("showY", coordinates.isShowY());
                     coordinateSettings.addProperty("showZ", coordinates.isShowZ());
                 }
+
+                if (module instanceof FpsCounterModule fps) {
+                    fpsSettings.addProperty("showAverageFps", fps.isShowAverageFps());
+                    fpsSettings.addProperty("showOnePercentLow", fps.isShowOnePercentLow());
+                    fpsSettings.addProperty("showHalfPercentLow", fps.isShowHalfPercentLow());
+                }
             }
 
             root.add("modules", modules);
             root.add("hud", hud);
             root.add("clock", clockSettings);
             root.add("coordinates", coordinateSettings);
+            root.add("fps", fpsSettings);
 
             try (Writer writer = Files.newBufferedWriter(CONFIG_FILE)) {
                 GSON.toJson(root, writer);
