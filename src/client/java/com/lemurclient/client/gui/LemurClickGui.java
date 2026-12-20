@@ -21,6 +21,12 @@ public class LemurClickGui extends Screen {
     private static final int PANEL_HEIGHT = 380;
     private static final int SIDEBAR_WIDTH = 145;
 
+    private static final int CARD_WIDTH = 205;
+    private static final int CARD_HEIGHT = 90;
+    private static final int HORIZONTAL_GAP = 15;
+    private static final int VERTICAL_GAP = 15;
+    private static final int SCROLL_SPEED = 25;
+
     private static final String[] CATEGORIES = {
             "All", "HUD", "Visual", "Utility", "Player"
     };
@@ -29,8 +35,11 @@ public class LemurClickGui extends Screen {
 
     private int panelX;
     private int panelY;
+    private int scrollOffset;
 
     private String selectedCategory = "All";
+    private String previousSearch = "";
+
     private EditBox searchBox;
 
     public LemurClickGui() {
@@ -56,6 +65,39 @@ public class LemurClickGui extends Screen {
         searchBox.setHint(Component.literal("Search all modules..."));
 
         addRenderableWidget(searchBox);
+    }
+
+    private int getContentX() {
+        return panelX + SIDEBAR_WIDTH + 20;
+    }
+
+    private int getContentY() {
+        return panelY + 100;
+    }
+
+    private int getContentBottom() {
+        return panelY + PANEL_HEIGHT - 15;
+    }
+
+    private int getContentHeight() {
+        return Math.max(1, getContentBottom() - getContentY());
+    }
+
+    private int getMaximumScroll(List<ClientModule> modules) {
+        int rows = (modules.size() + 1) / 2;
+
+        int totalHeight = rows == 0
+                ? 0
+                : rows * (CARD_HEIGHT + VERTICAL_GAP) - VERTICAL_GAP;
+
+        return Math.max(0, totalHeight - getContentHeight());
+    }
+
+    private void clampScroll(List<ClientModule> modules) {
+        scrollOffset = Math.max(
+                0,
+                Math.min(scrollOffset, getMaximumScroll(modules))
+        );
     }
 
     @Override
@@ -151,6 +193,11 @@ public class LemurClickGui extends Screen {
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
+        if (!search.equals(previousSearch)) {
+            previousSearch = search;
+            scrollOffset = 0;
+        }
+
         graphics.drawString(
                 font,
                 search.isEmpty() ? selectedCategory : "Search results",
@@ -192,15 +239,19 @@ public class LemurClickGui extends Screen {
                 0xFFFFFFFF
         );
 
-        int contentX = panelX + SIDEBAR_WIDTH + 20;
-        int contentY = panelY + 100;
-
-        int cardWidth = 205;
-        int cardHeight = 90;
-        int horizontalGap = 15;
-        int verticalGap = 15;
-
         List<ClientModule> visibleModules = getVisibleModules(search);
+        clampScroll(visibleModules);
+
+        int contentX = getContentX();
+        int contentY = getContentY();
+        int contentBottom = getContentBottom();
+
+        graphics.enableScissor(
+                contentX,
+                contentY,
+                panelX + PANEL_WIDTH - 12,
+                contentBottom
+        );
 
         for (int position = 0; position < visibleModules.size(); position++) {
             ClientModule module = visibleModules.get(position);
@@ -208,18 +259,20 @@ public class LemurClickGui extends Screen {
             int column = position % 2;
             int row = position / 2;
 
-            int cardX = contentX + column * (cardWidth + horizontalGap);
-            int cardY = contentY + row * (cardHeight + verticalGap);
+            int cardX = contentX + column * (CARD_WIDTH + HORIZONTAL_GAP);
+            int cardY = contentY
+                    + row * (CARD_HEIGHT + VERTICAL_GAP)
+                    - scrollOffset;
 
             graphics.fill(
                     cardX, cardY,
-                    cardX + cardWidth, cardY + cardHeight,
+                    cardX + CARD_WIDTH, cardY + CARD_HEIGHT,
                     0xFF252525
             );
 
             graphics.renderOutline(
                     cardX, cardY,
-                    cardWidth, cardHeight,
+                    CARD_WIDTH, CARD_HEIGHT,
                     0xFF454545
             );
 
@@ -260,9 +313,9 @@ public class LemurClickGui extends Screen {
             );
 
             graphics.fill(
-                    cardX + cardWidth - 65,
+                    cardX + CARD_WIDTH - 65,
                     cardY + 55,
-                    cardX + cardWidth - 13,
+                    cardX + CARD_WIDTH - 13,
                     cardY + 78,
                     module.isEnabled() ? 0xFF315D3B : 0xFF414141
             );
@@ -270,7 +323,7 @@ public class LemurClickGui extends Screen {
             graphics.drawCenteredString(
                     font,
                     module.isEnabled() ? "ON" : "OFF",
-                    cardX + cardWidth - 39,
+                    cardX + CARD_WIDTH - 39,
                     cardY + 63,
                     0xFFFFFFFF
             );
@@ -285,6 +338,44 @@ public class LemurClickGui extends Screen {
                     contentX,
                     contentY + 10,
                     0xFF999999
+            );
+        }
+
+        graphics.disableScissor();
+
+        if (getMaximumScroll(visibleModules) > 0) {
+            int scrollbarX = panelX + PANEL_WIDTH - 9;
+            int scrollbarY = contentY;
+            int scrollbarHeight = getContentHeight();
+
+            int thumbHeight = Math.max(
+                    25,
+                    scrollbarHeight * scrollbarHeight
+                            / (scrollbarHeight + getMaximumScroll(visibleModules))
+            );
+
+            int thumbTravel = scrollbarHeight - thumbHeight;
+
+            int thumbY = scrollbarY
+                    + (getMaximumScroll(visibleModules) == 0
+                    ? 0
+                    : thumbTravel * scrollOffset
+                    / getMaximumScroll(visibleModules));
+
+            graphics.fill(
+                    scrollbarX,
+                    scrollbarY,
+                    scrollbarX + 3,
+                    scrollbarY + scrollbarHeight,
+                    0xFF303030
+            );
+
+            graphics.fill(
+                    scrollbarX,
+                    thumbY,
+                    scrollbarX + 3,
+                    thumbY + thumbHeight,
+                    0xFF888888
             );
         }
 
@@ -322,6 +413,36 @@ public class LemurClickGui extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(
+            double mouseX,
+            double mouseY,
+            double scrollX,
+            double scrollY
+    ) {
+        int contentX = getContentX();
+        int contentY = getContentY();
+        int contentRight = panelX + PANEL_WIDTH - 12;
+        int contentBottom = getContentBottom();
+
+        if (mouseX >= contentX && mouseX <= contentRight
+                && mouseY >= contentY && mouseY <= contentBottom) {
+
+            List<ClientModule> modules = getVisibleModules(
+                    searchBox.getValue().trim().toLowerCase(Locale.ROOT)
+            );
+
+            int oldOffset = scrollOffset;
+
+            scrollOffset -= (int) (scrollY * SCROLL_SPEED);
+            clampScroll(modules);
+
+            return oldOffset != scrollOffset || getMaximumScroll(modules) > 0;
+        }
+
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         double mouseX = click.x();
         double mouseY = click.y();
@@ -356,6 +477,7 @@ public class LemurClickGui extends Screen {
                     && mouseY <= buttonY + 25) {
 
                 selectedCategory = CATEGORIES[i];
+                scrollOffset = 0;
                 return true;
             }
         }
@@ -382,18 +504,21 @@ public class LemurClickGui extends Screen {
             return true;
         }
 
+        int contentX = getContentX();
+        int contentY = getContentY();
+
+        if (mouseX < contentX
+                || mouseX > panelX + PANEL_WIDTH - 12
+                || mouseY < contentY
+                || mouseY > getContentBottom()) {
+            return false;
+        }
+
         String search = searchBox.getValue()
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
         List<ClientModule> visibleModules = getVisibleModules(search);
-
-        int contentX = panelX + SIDEBAR_WIDTH + 20;
-        int contentY = panelY + 100;
-
-        int cardWidth = 205;
-        int horizontalGap = 15;
-        int verticalGap = 15;
 
         for (int position = 0; position < visibleModules.size(); position++) {
             ClientModule module = visibleModules.get(position);
@@ -401,8 +526,10 @@ public class LemurClickGui extends Screen {
             int column = position % 2;
             int row = position / 2;
 
-            int cardX = contentX + column * (cardWidth + horizontalGap);
-            int cardY = contentY + row * (90 + verticalGap);
+            int cardX = contentX + column * (CARD_WIDTH + HORIZONTAL_GAP);
+            int cardY = contentY
+                    + row * (CARD_HEIGHT + VERTICAL_GAP)
+                    - scrollOffset;
 
             if (mouseX >= cardX + 12 && mouseX <= cardX + 82
                     && mouseY >= cardY + 55 && mouseY <= cardY + 78) {
@@ -411,8 +538,8 @@ public class LemurClickGui extends Screen {
                 return true;
             }
 
-            if (mouseX >= cardX + cardWidth - 65
-                    && mouseX <= cardX + cardWidth - 13
+            if (mouseX >= cardX + CARD_WIDTH - 65
+                    && mouseX <= cardX + CARD_WIDTH - 13
                     && mouseY >= cardY + 55
                     && mouseY <= cardY + 78) {
 
