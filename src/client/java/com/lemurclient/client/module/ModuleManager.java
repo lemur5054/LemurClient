@@ -6,7 +6,6 @@ import com.lemurclient.client.hud.elements.ClockHudElement;
 import com.lemurclient.client.hud.elements.CompassHudElement;
 import com.lemurclient.client.hud.elements.CoordinatesHudElement;
 import com.lemurclient.client.hud.elements.FpsCounterHudElement;
-import com.lemurclient.client.hud.elements.StatusEffectsHudElement;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
@@ -49,7 +48,6 @@ public final class ModuleManager {
 
         StatusEffectsModule statusEffects = new StatusEffectsModule();
         register(statusEffects);
-        HudManager.register(new StatusEffectsHudElement(statusEffects));
 
         initialized = true;
     }
