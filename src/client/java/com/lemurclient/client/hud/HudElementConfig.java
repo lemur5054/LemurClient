@@ -1,13 +1,18 @@
-
 package com.lemurclient.client.hud;
 
 public class HudElementConfig {
+
+    public enum DisplayMode {
+        SINGLE_LINE,
+        MULTI_LINE
+    }
 
     private HudAnchor anchor = HudAnchor.TOP_LEFT;
     private int offsetX = 5;
     private int offsetY = 5;
     private float scale = 1.0f;
     private boolean background = false;
+    private DisplayMode displayMode = DisplayMode.MULTI_LINE;
 
     public HudAnchor getAnchor() {
         return anchor;
@@ -49,12 +54,27 @@ public class HudElementConfig {
         this.background = background;
     }
 
+    public DisplayMode getDisplayMode() {
+        return displayMode;
+    }
+
+    public void setDisplayMode(DisplayMode displayMode) {
+        if (displayMode != null) {
+            this.displayMode = displayMode;
+        }
+    }
+
+    public boolean isSingleLine() {
+        return displayMode == DisplayMode.SINGLE_LINE;
+    }
+
     public void reset() {
         anchor = HudAnchor.TOP_LEFT;
         offsetX = 5;
         offsetY = 5;
         scale = 1.0f;
         background = false;
+        displayMode = DisplayMode.MULTI_LINE;
     }
 
     public int getX(int screenWidth, int elementWidth) {

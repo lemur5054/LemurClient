@@ -4,12 +4,14 @@ package com.lemurclient.client.gui;
 import com.lemurclient.client.config.ClientConfig;
 import com.lemurclient.client.hud.HudAnchor;
 import com.lemurclient.client.hud.HudElement;
+import com.lemurclient.client.hud.HudElementConfig;
 import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
+import com.lemurclient.client.module.impl.StatusEffectsModule;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -26,6 +28,8 @@ public class ModuleSettingsScreen extends Screen {
 
     private static final int PANEL_WIDTH = 540;
     private static final int PANEL_HEIGHT = 350;
+    private static final int CONTROL_WIDTH = 70;
+    private static final int CONTROL_HEIGHT = 25;
 
     private static final HudAnchor[] POSITIONS = {
             HudAnchor.TOP_LEFT,
@@ -106,8 +110,20 @@ public class ModuleSettingsScreen extends Screen {
         return configureY() + 35;
     }
 
-    private int previewY() {
+    private int displayModeY() {
         return panelY() + 145;
+    }
+
+    private int backgroundY() {
+        return panelY() + 180;
+    }
+
+    private int previewY() {
+        return panelY() + 180;
+    }
+
+    private int controlX() {
+        return leftX() + 150;
     }
 
     private boolean hasOptions() {
@@ -155,6 +171,12 @@ public class ModuleSettingsScreen extends Screen {
                 element.getConfig().setOffsetX(0);
                 element.getConfig().setOffsetY(8);
             }
+
+            if (module instanceof StatusEffectsModule) {
+                element.getConfig().setDisplayMode(
+                        HudElementConfig.DisplayMode.SINGLE_LINE
+                );
+            }
         }
 
         if (module instanceof ClockModule clock) {
@@ -174,6 +196,57 @@ public class ModuleSettingsScreen extends Screen {
 
         ClientConfig.save();
         draggingScale = false;
+    }
+
+    private void toggleDisplayMode() {
+        if (element == null) return;
+
+        element.getConfig().setDisplayMode(
+                element.getConfig().isSingleLine()
+                        ? HudElementConfig.DisplayMode.MULTI_LINE
+                        : HudElementConfig.DisplayMode.SINGLE_LINE
+        );
+
+        ClientConfig.save();
+    }
+
+    private void renderToggle(
+            GuiGraphics graphics,
+            String label,
+            int y,
+            boolean enabled
+    ) {
+        graphics.drawString(
+                font,
+                label,
+                leftX(),
+                y + (CONTROL_HEIGHT - 9) / 2,
+                0xFFFFFFFF
+        );
+
+        graphics.fill(
+                controlX(),
+                y,
+                controlX() + CONTROL_WIDTH,
+                y + CONTROL_HEIGHT,
+                enabled ? 0xFF315D3B : 0xFF414141
+        );
+
+        graphics.renderOutline(
+                controlX(),
+                y,
+                CONTROL_WIDTH,
+                CONTROL_HEIGHT,
+                0xFF555555
+        );
+
+        graphics.drawCenteredString(
+                font,
+                enabled ? "ON" : "OFF",
+                controlX() + CONTROL_WIDTH / 2,
+                y + (CONTROL_HEIGHT - 8) / 2,
+                0xFFFFFFFF
+        );
     }
 
     private void selectPosition(int index) {
@@ -253,7 +326,7 @@ public class ModuleSettingsScreen extends Screen {
         int previewX = rightX();
         int previewY = previewY();
         int previewWidth = 220;
-        int previewHeight = 155;
+        int previewHeight = 115;
 
         graphics.drawString(font, "HUD Preview", previewX, previewY - 17, 0xFFFFFFFF);
 
@@ -368,23 +441,18 @@ public class ModuleSettingsScreen extends Screen {
         if (element != null) {
             renderSizeSlider(graphics);
 
-            int backgroundY = top + 155;
-
-            graphics.drawString(font, "Background", leftX(), backgroundY + 7, 0xFFFFFFFF);
-            graphics.fill(
-                    leftX() + 150,
-                    backgroundY,
-                    leftX() + 220,
-                    backgroundY + 25,
-                    element.getConfig().hasBackground() ? 0xFF315D3B : 0xFF414141
+            renderToggle(
+                    graphics,
+                    "Single Line",
+                    displayModeY(),
+                    element.getConfig().isSingleLine()
             );
 
-            graphics.drawCenteredString(
-                    font,
-                    element.getConfig().hasBackground() ? "ON" : "OFF",
-                    leftX() + 185,
-                    backgroundY + 8,
-                    0xFFFFFFFF
+            renderToggle(
+                    graphics,
+                    "Background",
+                    backgroundY(),
+                    element.getConfig().hasBackground()
             );
 
             renderPositionPresets(graphics);
@@ -446,6 +514,12 @@ public class ModuleSettingsScreen extends Screen {
                 return true;
             }
 
+            if (mouseX >= controlX() && mouseX <= controlX() + CONTROL_WIDTH
+                    && mouseY >= displayModeY() && mouseY <= displayModeY() + CONTROL_HEIGHT) {
+                toggleDisplayMode();
+                return true;
+            }
+
             if (mouseX >= leftX() && mouseX <= leftX() + sliderWidth()
                     && mouseY >= sliderY() - 8 && mouseY <= sliderY() + 13) {
                 draggingScale = true;
@@ -453,10 +527,8 @@ public class ModuleSettingsScreen extends Screen {
                 return true;
             }
 
-            int backgroundY = top + 155;
-
-            if (mouseX >= leftX() + 150 && mouseX <= leftX() + 220
-                    && mouseY >= backgroundY && mouseY <= backgroundY + 25) {
+            if (mouseX >= controlX() && mouseX <= controlX() + CONTROL_WIDTH
+                    && mouseY >= backgroundY() && mouseY <= backgroundY() + CONTROL_HEIGHT) {
                 element.getConfig().setBackground(!element.getConfig().hasBackground());
                 ClientConfig.save();
                 return true;

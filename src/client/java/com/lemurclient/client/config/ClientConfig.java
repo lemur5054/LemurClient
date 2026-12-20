@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.lemurclient.client.hud.HudElement;
+import com.lemurclient.client.hud.HudElementConfig;
 import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.hud.HudAnchor;
 import com.lemurclient.client.module.ClientModule;
@@ -95,6 +96,17 @@ public final class ClientConfig {
 
                     if (settings.has("background")) {
                         element.getConfig().setBackground(settings.get("background").getAsBoolean());
+                    }
+
+                    if (settings.has("displayMode")) {
+                        try {
+                            element.getConfig().setDisplayMode(
+                                    HudElementConfig.DisplayMode.valueOf(
+                                            settings.get("displayMode").getAsString()
+                                    )
+                            );
+                        } catch (IllegalArgumentException ignored) {
+                        }
                     }
                 }
             }
@@ -203,6 +215,7 @@ public final class ClientConfig {
                 settings.addProperty("offsetY", element.getConfig().getOffsetY());
                 settings.addProperty("scale", element.getConfig().getScale());
                 settings.addProperty("background", element.getConfig().hasBackground());
+                settings.addProperty("displayMode", element.getConfig().getDisplayMode().name());
 
                 hud.add(element.getModule().getName(), settings);
             }

@@ -1,4 +1,3 @@
-
 package com.lemurclient.client.hud.elements;
 
 import com.lemurclient.client.hud.HudElement;
@@ -16,6 +15,9 @@ public class FpsCounterHudElement extends HudElement {
 
     private static final long SAMPLE_WINDOW = 5_000_000_000L;
     private static final long UPDATE_INTERVAL = 250_000_000L;
+    private static final String SEPARATOR = " | ";
+    private static final int TEXT_COLOR = 0xFFFFFFFF;
+    private static final int SEPARATOR_COLOR = 0xFFAAAAAA;
 
     private final FpsCounterModule module;
     private final ArrayDeque<FrameSample> samples = new ArrayDeque<>();
@@ -132,19 +134,26 @@ public class FpsCounterHudElement extends HudElement {
     @Override
     public int getWidth() {
         Minecraft client = Minecraft.getInstance();
+        List<String> lines = getLines();
 
-        int width = client.font.width("FPS: 9999");
+        if (getConfig().isSingleLine()) {
+            int width = 0;
 
-        if (module.isShowAverageFps()) {
-            width = Math.max(width, client.font.width("Avg: 9999"));
+            for (int i = 0; i < lines.size(); i++) {
+                width += client.font.width(lines.get(i));
+
+                if (i < lines.size() - 1) {
+                    width += client.font.width(SEPARATOR);
+                }
+            }
+
+            return width;
         }
 
-        if (module.isShowOnePercentLow()) {
-            width = Math.max(width, client.font.width("0.1: 9999"));
-        }
+        int width = 0;
 
-        if (module.isShowHalfPercentLow()) {
-            width = Math.max(width, client.font.width("0.05: 9999"));
+        for (String line : lines) {
+            width = Math.max(width, client.font.width(line));
         }
 
         return width;
@@ -152,21 +161,13 @@ public class FpsCounterHudElement extends HudElement {
 
     @Override
     public int getHeight() {
-        int lines = 1;
+        int lineHeight = Minecraft.getInstance().font.lineHeight;
 
-        if (module.isShowAverageFps()) {
-            lines++;
+        if (getConfig().isSingleLine()) {
+            return lineHeight;
         }
 
-        if (module.isShowOnePercentLow()) {
-            lines++;
-        }
-
-        if (module.isShowHalfPercentLow()) {
-            lines++;
-        }
-
-        return Minecraft.getInstance().font.lineHeight * lines;
+        return lineHeight * getLines().size();
     }
 
     @Override
@@ -180,13 +181,47 @@ public class FpsCounterHudElement extends HudElement {
         Minecraft client = Minecraft.getInstance();
         List<String> lines = getLines();
 
+        if (getConfig().isSingleLine()) {
+            int x = 0;
+
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i);
+
+                graphics.drawString(
+                        client.font,
+                        line,
+                        x,
+                        0,
+                        TEXT_COLOR,
+                        true
+                );
+
+                x += client.font.width(line);
+
+                if (i < lines.size() - 1) {
+                    graphics.drawString(
+                            client.font,
+                            SEPARATOR,
+                            x,
+                            0,
+                            SEPARATOR_COLOR,
+                            true
+                    );
+
+                    x += client.font.width(SEPARATOR);
+                }
+            }
+
+            return;
+        }
+
         for (int i = 0; i < lines.size(); i++) {
             graphics.drawString(
                     client.font,
                     lines.get(i),
                     0,
                     i * client.font.lineHeight,
-                    0xFFFFFFFF,
+                    TEXT_COLOR,
                     true
             );
         }

@@ -1,4 +1,3 @@
-
 package com.lemurclient.client.hud.elements;
 
 import com.lemurclient.client.hud.HudElement;
@@ -17,6 +16,8 @@ public class ClockHudElement extends HudElement {
     private static final int WHITE = 0xFFFFFFFF;
     private static final int GREEN = 0xFF55FF55;
     private static final int YELLOW = 0xFFFFFF55;
+    private static final int SEPARATOR_COLOR = 0xFFAAAAAA;
+    private static final String SEPARATOR = " | ";
 
     private final ClockModule clockModule;
 
@@ -133,9 +134,25 @@ public class ClockHudElement extends HudElement {
     @Override
     public int getWidth() {
         Minecraft client = Minecraft.getInstance();
+        List<HudLine> lines = getLines();
+
+        if (getConfig().isSingleLine()) {
+            int width = 0;
+
+            for (int i = 0; i < lines.size(); i++) {
+                width += client.font.width(lines.get(i).text());
+
+                if (i < lines.size() - 1) {
+                    width += client.font.width(SEPARATOR);
+                }
+            }
+
+            return width;
+        }
+
         int width = 0;
 
-        for (HudLine line : getLines()) {
+        for (HudLine line : lines) {
             width = Math.max(width, client.font.width(line.text()));
         }
 
@@ -144,13 +161,53 @@ public class ClockHudElement extends HudElement {
 
     @Override
     public int getHeight() {
-        return getLines().size() * Minecraft.getInstance().font.lineHeight;
+        int lineHeight = Minecraft.getInstance().font.lineHeight;
+
+        if (getConfig().isSingleLine()) {
+            return getLines().isEmpty() ? 0 : lineHeight;
+        }
+
+        return getLines().size() * lineHeight;
     }
 
     @Override
     protected void renderContent(GuiGraphics graphics) {
         Minecraft client = Minecraft.getInstance();
         List<HudLine> lines = getLines();
+
+        if (getConfig().isSingleLine()) {
+            int x = 0;
+
+            for (int i = 0; i < lines.size(); i++) {
+                HudLine line = lines.get(i);
+
+                graphics.drawString(
+                        client.font,
+                        line.text(),
+                        x,
+                        0,
+                        line.color(),
+                        true
+                );
+
+                x += client.font.width(line.text());
+
+                if (i < lines.size() - 1) {
+                    graphics.drawString(
+                            client.font,
+                            SEPARATOR,
+                            x,
+                            0,
+                            SEPARATOR_COLOR,
+                            true
+                    );
+
+                    x += client.font.width(SEPARATOR);
+                }
+            }
+
+            return;
+        }
 
         for (int i = 0; i < lines.size(); i++) {
             HudLine line = lines.get(i);
