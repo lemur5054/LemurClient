@@ -21,23 +21,21 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 public class ModuleSettingsScreen extends Screen {
 
-    private final ClientModule module;
-    private final Screen parent;
-    private final HudElement element;
-
-    private final Map<String, Float> toggleProgress = new HashMap<>();
-
-    private boolean draggingScale;
-
     private static final int PANEL_WIDTH = 600;
     private static final int PANEL_HEIGHT = 340;
     private static final int COLUMN_WIDTH = 250;
+
+    private static final int ELEMENT_GAP = 5;
+    private static final int SCREEN_MARGIN = 5;
+    private static final int POSITION_STEP = 4;
 
     private static final int[] PANEL_COLORS = {
             0xFF171B21,
@@ -66,6 +64,14 @@ public class ModuleSettingsScreen extends Screen {
             "Bottom Left",
             "Bottom Right"
     };
+
+    private final ClientModule module;
+    private final Screen parent;
+    private final HudElement element;
+
+    private final Map<String, Float> toggleProgress = new HashMap<>();
+
+    private boolean draggingScale;
 
     public ModuleSettingsScreen(ClientModule module, Screen parent) {
         super(Component.literal(module.getName() + " Settings"));
@@ -214,6 +220,142 @@ public class ModuleSettingsScreen extends Screen {
         return Items.PAPER;
     }
 
+    private record Placement(int x, int y, int width, int height) {
+    }
+
+    private boolean overlaps(Placement first, Placement second) {
+        return !(first.x() + first.width() + ELEMENT_GAP <= second.x()
+                || second.x() + second.width() + ELEMENT_GAP <= first.x()
+                || first.y() + first.height() + ELEMENT_GAP <= second.y()
+                || second.y() + second.height() + ELEMENT_GAP <= first.y());
+    }
+
+    private Placement getElementPlacement(HudElement hud) {
+        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
+        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
+
+        return new Placement(
+                hud.getRenderX(screenWidth),
+                hud.getRenderY(screenHeight),
+                Math.max(1, hud.getScaledWidth()),
+                Math.max(1, hud.getScaledHeight())
+        );
+    }
+
+    private List<Placement> getOccupiedPlacements() {
+        List<Placement> occupied = new ArrayList<>();
+
+        for (HudElement hud : HudManager.getElements()) {
+            if (hud == element || !hud.getModule().isEnabled()) {
+                continue;
+            }
+
+            occupied.add(getElementPlacement(hud));
+        }
+
+        return occupied;
+    }
+
+    private Placement findNearestAvailablePosition(Placement desired) {
+        List<Placement> occupied = getOccupiedPlacements();
+
+        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
+        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
+
+        int maxX = Math.max(
+                SCREEN_MARGIN,
+                screenWidth - SCREEN_MARGIN - desired.width()
+        );
+
+        int maxY = Math.max(
+                SCREEN_MARGIN,
+                screenHeight - SCREEN_MARGIN - desired.height()
+        );
+
+        int preferredX = Math.max(
+                SCREEN_MARGIN,
+                Math.min(maxX, desired.x())
+        );
+
+        int preferredY = Math.max(
+                SCREEN_MARGIN,
+                Math.min(maxY, desired.y())
+        );
+
+        Placement preferred = new Placement(
+                preferredX,
+                preferredY,
+                desired.width(),
+                desired.height()
+        );
+
+        boolean preferredOccupied = false;
+
+        for (Placement existing : occupied) {
+            if (overlaps(preferred, existing)) {
+                preferredOccupied = true;
+                break;
+            }
+        }
+
+        if (!preferredOccupied) {
+            return preferred;
+        }
+
+        Placement best = null;
+        long bestDistance = Long.MAX_VALUE;
+
+        for (int y = SCREEN_MARGIN; y <= maxY; y += POSITION_STEP) {
+            for (int x = SCREEN_MARGIN; x <= maxX; x += POSITION_STEP) {
+                Placement candidate = new Placement(
+                        x,
+                        y,
+                        desired.width(),
+                        desired.height()
+                );
+
+                boolean blocked = false;
+
+                for (Placement existing : occupied) {
+                    if (overlaps(candidate, existing)) {
+                        blocked = true;
+                        break;
+                    }
+                }
+
+                if (blocked) {
+                    continue;
+                }
+
+                long dx = (long) x - preferredX;
+                long dy = (long) y - preferredY;
+                long distance = dx * dx + dy * dy;
+
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = candidate;
+                }
+            }
+        }
+
+        return best != null ? best : preferred;
+    }
+
+    private void resolveElementPosition() {
+        if (element == null || minecraft == null) {
+            return;
+        }
+
+        Placement desired = getElementPlacement(element);
+        Placement available = findNearestAvailablePosition(desired);
+
+        if (available.x() != desired.x() || available.y() != desired.y()) {
+            element.getConfig().setAnchor(HudAnchor.TOP_LEFT);
+            element.getConfig().setOffsetX(available.x());
+            element.getConfig().setOffsetY(available.y());
+        }
+    }
+
     private void updateScale(double mouseX) {
         if (element == null) return;
 
@@ -251,6 +393,8 @@ public class ModuleSettingsScreen extends Screen {
                         HudElementConfig.DisplayMode.SINGLE_LINE
                 );
             }
+
+            resolveElementPosition();
         }
 
         if (module instanceof ClockModule clock) {
@@ -281,6 +425,7 @@ public class ModuleSettingsScreen extends Screen {
                         : HudElementConfig.DisplayMode.SINGLE_LINE
         );
 
+        resolveElementPosition();
         ClientConfig.save();
     }
 
@@ -336,21 +481,8 @@ public class ModuleSettingsScreen extends Screen {
         int background = hovered ? 0xFF9F3038 : 0xFF76262D;
         int border = hovered ? 0xFFFF737B : 0xFFB9434C;
 
-        graphics.fill(
-                x,
-                y,
-                x + buttonWidth,
-                y + buttonHeight,
-                background
-        );
-
-        graphics.renderOutline(
-                x,
-                y,
-                buttonWidth,
-                buttonHeight,
-                border
-        );
+        graphics.fill(x, y, x + buttonWidth, y + buttonHeight, background);
+        graphics.renderOutline(x, y, buttonWidth, buttonHeight, border);
 
         graphics.drawCenteredString(
                 font,
@@ -373,29 +505,13 @@ public class ModuleSettingsScreen extends Screen {
                 enabled ? 1.0f : 0.0f
         );
 
-        int trackColor = blend(
-                0xFF414956,
-                0xFF279B55,
-                progress
-        );
+        int trackColor = blend(0xFF414956, 0xFF279B55, progress);
 
-        graphics.fill(
-                x,
-                y,
-                x + 48,
-                y + 18,
-                trackColor
-        );
+        graphics.fill(x, y, x + 48, y + 18, trackColor);
 
         int knobX = x + 3 + Math.round(progress * 30);
 
-        graphics.fill(
-                knobX,
-                y + 3,
-                knobX + 12,
-                y + 15,
-                0xFFFFFFFF
-        );
+        graphics.fill(knobX, y + 3, knobX + 12, y + 15, 0xFFFFFFFF);
 
         graphics.drawCenteredString(
                 font,
@@ -415,13 +531,7 @@ public class ModuleSettingsScreen extends Screen {
     ) {
         graphics.drawString(font, label, leftX(), y + 8, 0xFFE5EAF0);
 
-        renderSwitch(
-                graphics,
-                controlX(),
-                y + 3,
-                enabled,
-                animationKey
-        );
+        renderSwitch(graphics, controlX(), y + 3, enabled, animationKey);
     }
 
     private void renderPositionPresets(
@@ -627,21 +737,8 @@ public class ModuleSettingsScreen extends Screen {
         int titleAreaWidth = PANEL_WIDTH - 68;
         int titleCenter = titleAreaX + titleAreaWidth / 2;
 
-        graphics.drawCenteredString(
-                font,
-                module.getName(),
-                titleCenter,
-                y + 12,
-                0xFFF5F7FA
-        );
-
-        graphics.drawCenteredString(
-                font,
-                "MODULE SETTINGS",
-                titleCenter,
-                y + 24,
-                0xFF929DAA
-        );
+        graphics.drawCenteredString(font, module.getName(), titleCenter, y + 12, 0xFFF5F7FA);
+        graphics.drawCenteredString(font, "MODULE SETTINGS", titleCenter, y + 24, 0xFF929DAA);
     }
 
     private void renderFooter(
@@ -661,14 +758,7 @@ public class ModuleSettingsScreen extends Screen {
                 && mouseY >= buttonY
                 && mouseY <= buttonY + 25;
 
-        drawResetButton(
-                graphics,
-                leftX(),
-                buttonY,
-                COLUMN_WIDTH,
-                25,
-                resetHovered
-        );
+        drawResetButton(graphics, leftX(), buttonY, COLUMN_WIDTH, 25, resetHovered);
 
         drawButton(
                 graphics,
@@ -707,6 +797,7 @@ public class ModuleSettingsScreen extends Screen {
         element.getConfig().setOffsetX(centeredX || hotbar ? 0 : 8);
         element.getConfig().setOffsetY(hotbar ? 0 : 8);
 
+        resolveElementPosition();
         ClientConfig.save();
     }
 
@@ -801,6 +892,11 @@ public class ModuleSettingsScreen extends Screen {
         if (mouseX >= leftX() && mouseX <= leftX() + COLUMN_WIDTH
                 && mouseY >= top + 43 && mouseY <= top + 74) {
             module.toggle();
+
+            if (module.isEnabled()) {
+                resolveElementPosition();
+            }
+
             ClientConfig.save();
             return true;
         }
@@ -896,8 +992,12 @@ public class ModuleSettingsScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent click) {
         if (click.button() == 0) {
+            if (draggingScale) {
+                resolveElementPosition();
+                ClientConfig.save();
+            }
+
             draggingScale = false;
-            ClientConfig.save();
         }
 
         return super.mouseReleased(click);

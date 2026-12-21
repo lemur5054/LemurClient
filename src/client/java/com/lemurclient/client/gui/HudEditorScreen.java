@@ -22,6 +22,7 @@ public class HudEditorScreen extends Screen {
 
     private static final int ELEMENT_GAP = 5;
     private static final int SCREEN_MARGIN = 5;
+    private static final int POSITION_STEP = 4;
     private static final float SCALE_STEP = 0.1f;
     private static final float MIN_SCALE = 0.5f;
     private static final float MAX_SCALE = 3.0f;
@@ -31,6 +32,7 @@ public class HudEditorScreen extends Screen {
     private HudElement selectedElement;
     private boolean dragging;
     private boolean pushOthers;
+    private boolean useSavedPositions;
 
     private double grabOffsetX;
     private double grabOffsetY;
@@ -56,8 +58,7 @@ public class HudEditorScreen extends Screen {
     private boolean isVisible(HudElement element) {
         return !isArmorHud(element)
                 && element.getModule().isEnabled()
-                && (targetModule == null
-                || element.getModule() == targetModule);
+                && (targetModule == null || element.getModule() == targetModule);
     }
 
     private boolean overlaps(Placement candidate, List<Placement> placed) {
@@ -91,6 +92,28 @@ public class HudEditorScreen extends Screen {
     private int clampY(int y, int elementHeight) {
         int maxY = Math.max(SCREEN_MARGIN, height - SCREEN_MARGIN - elementHeight);
         return Math.max(SCREEN_MARGIN, Math.min(maxY, y));
+    }
+
+    private Map<HudElement, Placement> calculateSavedLayout() {
+        Map<HudElement, Placement> positions = new IdentityHashMap<>();
+
+        for (HudElement element : HudManager.getElements()) {
+            if (!isVisible(element)) {
+                continue;
+            }
+
+            positions.put(
+                    element,
+                    new Placement(
+                            element.getRenderX(width),
+                            element.getRenderY(height),
+                            Math.max(1, element.getScaledWidth()),
+                            Math.max(1, element.getScaledHeight())
+                    )
+            );
+        }
+
+        return positions;
     }
 
     private Placement findFreePosition(HudElement element, List<Placement> placed) {
@@ -235,6 +258,72 @@ public class HudEditorScreen extends Screen {
         );
     }
 
+    private Placement findNearestAvailablePosition(Placement desired) {
+        List<Placement> occupied = new ArrayList<>();
+
+        for (Map.Entry<HudElement, Placement> entry : fixedPlacements.entrySet()) {
+            if (entry.getKey() != selectedElement && isVisible(entry.getKey())) {
+                occupied.add(entry.getValue());
+            }
+        }
+
+        int maxX = Math.max(
+                SCREEN_MARGIN,
+                width - SCREEN_MARGIN - desired.width()
+        );
+
+        int maxY = Math.max(
+                SCREEN_MARGIN,
+                height - SCREEN_MARGIN - desired.height()
+        );
+
+        Placement best = null;
+        long bestDistance = Long.MAX_VALUE;
+
+        for (int y = SCREEN_MARGIN; y <= maxY; y += POSITION_STEP) {
+            for (int x = SCREEN_MARGIN; x <= maxX; x += POSITION_STEP) {
+                Placement candidate = new Placement(
+                        x,
+                        y,
+                        desired.width(),
+                        desired.height()
+                );
+
+                if (overlaps(candidate, occupied)) {
+                    continue;
+                }
+
+                long dx = (long) x - desired.x();
+                long dy = (long) y - desired.y();
+                long distance = dx * dx + dy * dy;
+
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = candidate;
+                }
+            }
+        }
+
+        Placement edgeCandidate = new Placement(
+                maxX,
+                maxY,
+                desired.width(),
+                desired.height()
+        );
+
+        if (!overlaps(edgeCandidate, occupied)) {
+            long dx = (long) maxX - desired.x();
+            long dy = (long) maxY - desired.y();
+            long distance = dx * dx + dy * dy;
+
+            if (distance < bestDistance) {
+                best = edgeCandidate;
+            }
+        }
+
+        return best != null ? best : desired;
+    }
+
     private Map<HudElement, Placement> calculateIndependentDragLayout() {
         Map<HudElement, Placement> positions = new IdentityHashMap<>(fixedPlacements);
 
@@ -274,10 +363,7 @@ public class HudEditorScreen extends Screen {
                 continue;
             }
 
-            Placement pushed = findPushedDownPosition(
-                    entry.getValue(),
-                    placed
-            );
+            Placement pushed = findPushedDownPosition(entry.getValue(), placed);
 
             positions.put(element, pushed);
             placed.add(pushed);
@@ -300,11 +386,8 @@ public class HudEditorScreen extends Screen {
         int elementWidth = selectedElement.getScaledWidth();
         int elementHeight = selectedElement.getScaledHeight();
 
-        int x = (int) Math.round(mouseX - grabOffsetX);
-        int y = (int) Math.round(mouseY - grabOffsetY);
-
-        x = clampX(x, elementWidth);
-        y = clampY(y, elementHeight);
+        int x = clampX((int) Math.round(mouseX - grabOffsetX), elementWidth);
+        int y = clampY((int) Math.round(mouseY - grabOffsetY), elementHeight);
 
         selectedElement.getConfig().setAnchor(HudAnchor.TOP_LEFT);
         selectedElement.getConfig().setOffsetX(x);
@@ -318,6 +401,16 @@ public class HudEditorScreen extends Screen {
             double mouseY,
             boolean push
     ) {
+        Map<HudElement, Placement> basePositions;
+
+        if (push) {
+            basePositions = calculateLayout();
+        } else if (useSavedPositions && !fixedPlacements.isEmpty()) {
+            basePositions = new IdentityHashMap<>(fixedPlacements);
+        } else {
+            basePositions = calculateLayout();
+        }
+
         selectedElement = element;
         grabOffsetX = mouseX - position.x();
         grabOffsetY = mouseY - position.y();
@@ -328,13 +421,14 @@ public class HudEditorScreen extends Screen {
 
         fixedPlacements = new IdentityHashMap<>();
 
-        for (Map.Entry<HudElement, Placement> entry : calculateLayout().entrySet()) {
+        for (Map.Entry<HudElement, Placement> entry : basePositions.entrySet()) {
             if (entry.getKey() != selectedElement) {
                 fixedPlacements.put(entry.getKey(), entry.getValue());
             }
         }
 
         pushOthers = push;
+        useSavedPositions = !push;
         dragging = true;
     }
 
@@ -342,9 +436,15 @@ public class HudEditorScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, width, height, 0x30000000);
 
-        Map<HudElement, Placement> positions = dragging
-                ? calculateDragLayout()
-                : calculateLayout();
+        Map<HudElement, Placement> positions;
+
+        if (dragging) {
+            positions = calculateDragLayout();
+        } else if (useSavedPositions) {
+            positions = new IdentityHashMap<>(fixedPlacements);
+        } else {
+            positions = calculateLayout();
+        }
 
         for (HudElement element : HudManager.getElements()) {
             if (!isVisible(element)) {
@@ -376,7 +476,7 @@ public class HudEditorScreen extends Screen {
 
         graphics.drawCenteredString(
                 font,
-                "Left-click + drag: Push HUDs  |  Right-click + drag: Move freely",
+                "Right-click + drag: Move HUD freely without moving other HUDs",
                 width / 2,
                 12,
                 0xFF999999
@@ -394,17 +494,18 @@ public class HudEditorScreen extends Screen {
     ) {
         if (verticalAmount == 0 || selectedElement == null
                 || !isVisible(selectedElement)) {
-            return super.mouseScrolled(
-                    mouseX,
-                    mouseY,
-                    horizontalAmount,
-                    verticalAmount
-            );
+            return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
         }
 
-        Map<HudElement, Placement> positions = dragging
-                ? calculateDragLayout()
-                : calculateLayout();
+        Map<HudElement, Placement> positions;
+
+        if (dragging) {
+            positions = calculateDragLayout();
+        } else if (useSavedPositions) {
+            positions = new IdentityHashMap<>(fixedPlacements);
+        } else {
+            positions = calculateLayout();
+        }
 
         Placement position = positions.get(selectedElement);
 
@@ -413,12 +514,7 @@ public class HudEditorScreen extends Screen {
                 || mouseX > position.x() + position.width()
                 || mouseY < position.y()
                 || mouseY > position.y() + position.height()) {
-            return super.mouseScrolled(
-                    mouseX,
-                    mouseY,
-                    horizontalAmount,
-                    verticalAmount
-            );
+            return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
         }
 
         float currentScale = selectedElement.getConfig().getScale();
@@ -430,6 +526,11 @@ public class HudEditorScreen extends Screen {
 
         if (newScale != currentScale) {
             selectedElement.getConfig().setScale(newScale);
+
+            if (useSavedPositions && !dragging) {
+                fixedPlacements.put(selectedElement, getSelectedPosition());
+            }
+
             ClientConfig.save();
         }
 
@@ -439,10 +540,15 @@ public class HudEditorScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
         if (click.button() == 0 || click.button() == 1) {
-            double mouseX = click.x();
-            double mouseY = click.y();
+            boolean rightClick = click.button() == 1;
 
-            Map<HudElement, Placement> positions = calculateLayout();
+            Map<HudElement, Placement> positions;
+
+            if (rightClick && useSavedPositions && !fixedPlacements.isEmpty()) {
+                positions = new IdentityHashMap<>(fixedPlacements);
+            } else {
+                positions = calculateLayout();
+            }
 
             for (int i = HudManager.getElements().size() - 1; i >= 0; i--) {
                 HudElement element = HudManager.getElements().get(i);
@@ -457,17 +563,17 @@ public class HudEditorScreen extends Screen {
                     continue;
                 }
 
-                if (mouseX >= position.x()
-                        && mouseX <= position.x() + position.width()
-                        && mouseY >= position.y()
-                        && mouseY <= position.y() + position.height()) {
+                if (click.x() >= position.x()
+                        && click.x() <= position.x() + position.width()
+                        && click.y() >= position.y()
+                        && click.y() <= position.y() + position.height()) {
 
                     beginDragging(
                             element,
                             position,
-                            mouseX,
-                            mouseY,
-                            click.button() == 0
+                            click.x(),
+                            click.y(),
+                            !rightClick
                     );
 
                     return true;
@@ -477,7 +583,6 @@ public class HudEditorScreen extends Screen {
             selectedElement = null;
             dragging = false;
             pushOthers = false;
-            fixedPlacements.clear();
         }
 
         return super.mouseClicked(click, doubleClick);
@@ -516,17 +621,23 @@ public class HudEditorScreen extends Screen {
                     element.getConfig().setOffsetX(position.x());
                     element.getConfig().setOffsetY(position.y());
                 }
+
+                fixedPlacements.clear();
+                useSavedPositions = false;
             } else {
-                Placement position = getSelectedPosition();
+                Placement desired = getSelectedPosition();
+                Placement available = findNearestAvailablePosition(desired);
 
                 selectedElement.getConfig().setAnchor(HudAnchor.TOP_LEFT);
-                selectedElement.getConfig().setOffsetX(position.x());
-                selectedElement.getConfig().setOffsetY(position.y());
+                selectedElement.getConfig().setOffsetX(available.x());
+                selectedElement.getConfig().setOffsetY(available.y());
+
+                fixedPlacements.put(selectedElement, available);
+                useSavedPositions = true;
             }
 
             dragging = false;
             pushOthers = false;
-            fixedPlacements.clear();
 
             ClientConfig.save();
 
@@ -535,6 +646,7 @@ public class HudEditorScreen extends Screen {
 
         dragging = false;
         pushOthers = false;
+
         return super.mouseReleased(click);
     }
 
