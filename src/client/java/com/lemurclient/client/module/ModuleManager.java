@@ -1,13 +1,16 @@
+
 package com.lemurclient.client.module;
 
 import com.lemurclient.client.hud.HudElementConfig;
 import com.lemurclient.client.hud.HudManager;
+import com.lemurclient.client.hud.elements.ArmorHudElement;
 import com.lemurclient.client.hud.elements.ClockHudElement;
 import com.lemurclient.client.hud.elements.CompassHudElement;
 import com.lemurclient.client.hud.elements.CoordinatesHudElement;
 import com.lemurclient.client.hud.elements.FpsCounterHudElement;
 import com.lemurclient.client.hud.elements.SpeedHudElement;
 import com.lemurclient.client.hud.elements.StatusEffectsHudElement;
+import com.lemurclient.client.module.impl.ArmorHudModule;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
@@ -64,6 +67,10 @@ public final class ModuleManager {
         );
 
         HudManager.register(statusEffectsHud);
+
+        ArmorHudModule armorHud = new ArmorHudModule();
+        register(armorHud);
+        HudManager.register(new ArmorHudElement(armorHud));
 
         initialized = true;
     }

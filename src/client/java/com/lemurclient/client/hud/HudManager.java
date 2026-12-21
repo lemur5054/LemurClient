@@ -1,6 +1,9 @@
 
 package com.lemurclient.client.hud;
 
+import com.lemurclient.client.gui.HudEditorScreen;
+
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.ArrayList;
@@ -13,12 +16,11 @@ public final class HudManager {
     private static final int ELEMENT_GAP = 4;
     private static final int SEARCH_STEP = 8;
     private static final int SCREEN_MARGIN = 5;
+    private static final int BOTTOM_MARGIN = 0;
 
-    private record Placement(int x, int y, int width, int height) {
-    }
+    private record Placement(int x, int y, int width, int height) {}
 
-    private HudManager() {
-    }
+    private HudManager() {}
 
     public static void register(HudElement element) {
         if (element == null) {
@@ -64,7 +66,7 @@ public final class HudManager {
         return x >= SCREEN_MARGIN
                 && y >= SCREEN_MARGIN
                 && x + elementWidth <= screenWidth - SCREEN_MARGIN
-                && y + elementHeight <= screenHeight - SCREEN_MARGIN;
+                && y + elementHeight <= screenHeight - BOTTOM_MARGIN;
     }
 
     private static Placement findPosition(
@@ -76,25 +78,14 @@ public final class HudManager {
         int elementWidth = Math.max(1, element.getScaledWidth());
         int elementHeight = Math.max(1, element.getScaledHeight());
 
-        int maxX = Math.max(
-                SCREEN_MARGIN,
-                screenWidth - SCREEN_MARGIN - elementWidth
-        );
+        int maxX = Math.max(SCREEN_MARGIN, screenWidth - SCREEN_MARGIN - elementWidth);
+        int maxY = Math.max(BOTTOM_MARGIN, screenHeight - BOTTOM_MARGIN - elementHeight);
 
-        int maxY = Math.max(
-                SCREEN_MARGIN,
-                screenHeight - SCREEN_MARGIN - elementHeight
-        );
+        int preferredX = Math.max(SCREEN_MARGIN,
+                Math.min(maxX, element.getRenderX(screenWidth)));
 
-        int preferredX = Math.max(
-                SCREEN_MARGIN,
-                Math.min(maxX, element.getRenderX(screenWidth))
-        );
-
-        int preferredY = Math.max(
-                SCREEN_MARGIN,
-                Math.min(maxY, element.getRenderY(screenHeight))
-        );
+        int preferredY = Math.max(SCREEN_MARGIN,
+                Math.min(maxY, element.getRenderY(screenHeight)));
 
         Placement preferred = new Placement(
                 preferredX,
@@ -168,6 +159,10 @@ public final class HudManager {
             int screenWidth,
             int screenHeight
     ) {
+        if (Minecraft.getInstance().screen instanceof HudEditorScreen) {
+            return;
+        }
+
         List<Placement> placed = new ArrayList<>();
 
         for (HudElement element : ELEMENTS) {
@@ -183,7 +178,6 @@ public final class HudManager {
             );
 
             element.renderAt(graphics, position.x(), position.y());
-
             placed.add(position);
         }
     }

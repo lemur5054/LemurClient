@@ -1,31 +1,30 @@
 
 package com.lemurclient.client.gui;
 
+import com.lemurclient.client.config.ClientConfig;
 import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.ModuleManager;
-import com.lemurclient.client.module.impl.ClockModule;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class LemurClickGui extends Screen {
 
-    private static final int PANEL_WIDTH = 620;
-    private static final int PANEL_HEIGHT = 380;
-    private static final int SIDEBAR_WIDTH = 145;
-
-    private static final int CARD_WIDTH = 205;
-    private static final int CARD_HEIGHT = 90;
-    private static final int HORIZONTAL_GAP = 15;
-    private static final int VERTICAL_GAP = 15;
-    private static final int SCROLL_SPEED = 25;
+    private static final int MAX_PANEL_WIDTH = 600;
+    private static final int MAX_PANEL_HEIGHT = 340;
+    private static final int SIDEBAR_WIDTH = 125;
 
     private static final String[] CATEGORIES = {
             "All", "HUD", "Visual", "Utility", "Player"
@@ -33,13 +32,20 @@ public class LemurClickGui extends Screen {
 
     private static boolean enabledModulesOnTop = false;
 
+    private final Map<String, Float> hoverProgress = new HashMap<>();
+    private final Map<String, Float> toggleProgress = new HashMap<>();
+
     private int panelX;
     private int panelY;
-    private int scrollOffset;
+    private int panelWidth;
+    private int panelHeight;
+
+    private int cardWidth;
+    private final int cardHeight = 76;
+    private final int cardGapX = 8;
+    private final int cardGapY = 6;
 
     private String selectedCategory = "All";
-    private String previousSearch = "";
-
     private EditBox searchBox;
 
     public LemurClickGui() {
@@ -49,14 +55,20 @@ public class LemurClickGui extends Screen {
 
     @Override
     protected void init() {
-        panelX = (width - PANEL_WIDTH) / 2;
-        panelY = (height - PANEL_HEIGHT) / 2;
+        panelWidth = Math.min(MAX_PANEL_WIDTH, width - 24);
+        panelHeight = Math.min(MAX_PANEL_HEIGHT, height - 24);
+
+        panelX = (width - panelWidth) / 2;
+        panelY = (height - panelHeight) / 2;
+
+        int contentWidth = panelWidth - SIDEBAR_WIDTH - 36;
+        cardWidth = (contentWidth - cardGapX * 2) / 3;
 
         searchBox = new EditBox(
                 font,
-                panelX + PANEL_WIDTH - 240,
-                panelY + 11,
-                220,
+                panelX + SIDEBAR_WIDTH + 16,
+                panelY + 13,
+                Math.max(100, panelWidth - SIDEBAR_WIDTH - 155),
                 23,
                 Component.literal("Search modules...")
         );
@@ -67,36 +79,118 @@ public class LemurClickGui extends Screen {
         addRenderableWidget(searchBox);
     }
 
-    private int getContentX() {
-        return panelX + SIDEBAR_WIDTH + 20;
+    private int contentX() {
+        return panelX + SIDEBAR_WIDTH + 16;
     }
 
-    private int getContentY() {
-        return panelY + 100;
+    private int contentY() {
+        return panelY + 55;
     }
 
-    private int getContentBottom() {
-        return panelY + PANEL_HEIGHT - 15;
+    private int sortX() {
+        return panelX + panelWidth - 125;
     }
 
-    private int getContentHeight() {
-        return Math.max(1, getContentBottom() - getContentY());
+    private int sortY() {
+        return panelY + 13;
     }
 
-    private int getMaximumScroll(List<ClientModule> modules) {
-        int rows = (modules.size() + 1) / 2;
-
-        int totalHeight = rows == 0
-                ? 0
-                : rows * (CARD_HEIGHT + VERTICAL_GAP) - VERTICAL_GAP;
-
-        return Math.max(0, totalHeight - getContentHeight());
+    private int cardX(int position) {
+        return contentX() + (position % 3) * (cardWidth + cardGapX);
     }
 
-    private void clampScroll(List<ClientModule> modules) {
-        scrollOffset = Math.max(
-                0,
-                Math.min(scrollOffset, getMaximumScroll(modules))
+    private int cardY(int position) {
+        return contentY() + (position / 3) * (cardHeight + cardGapY);
+    }
+
+    private Item getModuleItem(ClientModule module) {
+        String name = module.getName().toLowerCase(Locale.ROOT);
+
+        if (name.contains("clock")) return Items.CLOCK;
+        if (name.contains("compass")) return Items.COMPASS;
+        if (name.contains("coordinates")) return Items.MAP;
+        if (name.contains("fps")) return Items.REDSTONE;
+        if (name.contains("speed")) return Items.LEATHER_BOOTS;
+        if (name.contains("status effects")) return Items.POTION;
+        if (name.contains("armor")) return Items.IRON_CHESTPLATE;
+        if (name.contains("map preview")) return Items.FILLED_MAP;
+        if (name.contains("shulker")) return Items.SHULKER_BOX;
+
+        return Items.PAPER;
+    }
+
+    private float animate(
+            Map<String, Float> values,
+            String key,
+            float target
+    ) {
+        float current = values.computeIfAbsent(key, ignored -> target);
+        current += (target - current) * 0.18f;
+
+        if (Math.abs(target - current) < 0.005f) {
+            current = target;
+        }
+
+        values.put(key, current);
+        return current;
+    }
+
+    private int blend(int first, int second, float amount) {
+        amount = Math.max(0.0f, Math.min(1.0f, amount));
+
+        int a = (first >> 24) & 255;
+        int r = (first >> 16) & 255;
+        int g = (first >> 8) & 255;
+        int b = first & 255;
+
+        int a2 = (second >> 24) & 255;
+        int r2 = (second >> 16) & 255;
+        int g2 = (second >> 8) & 255;
+        int b2 = second & 255;
+
+        int resultA = Math.round(a + (a2 - a) * amount);
+        int resultR = Math.round(r + (r2 - r) * amount);
+        int resultG = Math.round(g + (g2 - g) * amount);
+        int resultB = Math.round(b + (b2 - b) * amount);
+
+        return (resultA << 24)
+                | (resultR << 16)
+                | (resultG << 8)
+                | resultB;
+    }
+
+    private void drawRect(
+            GuiGraphics graphics,
+            int x,
+            int y,
+            int width,
+            int height,
+            int color
+    ) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+
+        graphics.fill(x, y, x + width, y + height, color);
+    }
+
+    private void drawOutline(
+            GuiGraphics graphics,
+            int x,
+            int y,
+            int width,
+            int height,
+            int borderColor,
+            int innerColor
+    ) {
+        drawRect(graphics, x, y, width, height, borderColor);
+        drawRect(
+                graphics,
+                x + 1,
+                y + 1,
+                width - 2,
+                height - 2,
+                innerColor
         );
     }
 
@@ -108,278 +202,469 @@ public class LemurClickGui extends Screen {
             float partialTick
     ) {
         graphics.fill(
-                panelX, panelY,
-                panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT,
-                0xF0181818
+                0,
+                0,
+                width,
+                height,
+                0x66080B10
         );
 
-        graphics.renderOutline(
-                panelX, panelY,
-                PANEL_WIDTH, PANEL_HEIGHT,
-                0xFF414141
+        drawRect(
+                graphics,
+                panelX,
+                panelY,
+                panelWidth,
+                panelHeight,
+                0xFF454B56
+        );
+
+        drawRect(
+                graphics,
+                panelX + 1,
+                panelY + 1,
+                panelWidth - 2,
+                panelHeight - 2,
+                0xFF171B21
+        );
+
+        renderSidebar(graphics, mouseX, mouseY);
+        renderModuleCards(graphics, mouseX, mouseY);
+        renderHeader(graphics, mouseX, mouseY);
+        renderFooter(graphics);
+
+        super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    private void renderSidebar(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY
+    ) {
+        drawRect(
+                graphics,
+                panelX + 1,
+                panelY + 1,
+                SIDEBAR_WIDTH,
+                panelHeight - 2,
+                0xFF1D222A
         );
 
         graphics.fill(
-                panelX, panelY,
-                panelX + PANEL_WIDTH, panelY + 45,
-                0xFF202020
+                panelX + SIDEBAR_WIDTH,
+                panelY + 1,
+                panelX + SIDEBAR_WIDTH + 1,
+                panelY + panelHeight - 1,
+                0xFF303741
         );
 
         graphics.drawString(
-                font, "LEMUR CLIENT",
-                panelX + 18, panelY + 17,
+                font,
+                "LEMUR",
+                panelX + 17,
+                panelY + 19,
                 0xFFFFFFFF
         );
 
-        graphics.fill(
-                panelX, panelY + 45,
-                panelX + SIDEBAR_WIDTH, panelY + PANEL_HEIGHT,
-                0xFF202020
+        graphics.drawString(
+                font,
+                "CLIENT",
+                panelX + 17,
+                panelY + 31,
+                0xFF9DA7B5
         );
 
         graphics.fill(
-                panelX + SIDEBAR_WIDTH, panelY + 45,
-                panelX + SIDEBAR_WIDTH + 1, panelY + PANEL_HEIGHT,
-                0xFF414141
+                panelX + 14,
+                panelY + 53,
+                panelX + SIDEBAR_WIDTH - 14,
+                panelY + 54,
+                0xFF343B46
         );
 
         graphics.drawString(
-                font, "CATEGORIES",
-                panelX + 18, panelY + 51,
-                0xFF888888
+                font,
+                "CATEGORIES",
+                panelX + 15,
+                panelY + 66,
+                0xFF858F9E
         );
 
         for (int i = 0; i < CATEGORIES.length; i++) {
-            int buttonY = panelY + 65 + i * 31;
+            int buttonY = panelY + 83 + i * 31;
+
             boolean selected = selectedCategory.equals(CATEGORIES[i]);
 
-            graphics.fill(
-                    panelX + 10, buttonY,
-                    panelX + SIDEBAR_WIDTH - 10, buttonY + 25,
-                    selected ? 0xFF383838 : 0xFF252525
+            boolean hovered = mouseX >= panelX + 9
+                    && mouseX <= panelX + SIDEBAR_WIDTH - 9
+                    && mouseY >= buttonY
+                    && mouseY <= buttonY + 25;
+
+            float hover = animate(
+                    hoverProgress,
+                    "category_" + CATEGORIES[i],
+                    hovered ? 1.0f : 0.0f
             );
+
+            if (selected) {
+                drawRect(
+                        graphics,
+                        panelX + 9,
+                        buttonY,
+                        SIDEBAR_WIDTH - 18,
+                        25,
+                        blend(0xFF245B3B, 0xFF306D49, hover)
+                );
+
+                drawRect(
+                        graphics,
+                        panelX + 9,
+                        buttonY + 5,
+                        3,
+                        15,
+                        0xFF48D477
+                );
+            } else if (hover > 0.01f) {
+                drawRect(
+                        graphics,
+                        panelX + 9,
+                        buttonY,
+                        SIDEBAR_WIDTH - 18,
+                        25,
+                        blend(0xFF1D222A, 0xFF303742, hover)
+                );
+            }
 
             graphics.drawString(
-                    font, CATEGORIES[i],
-                    panelX + 20, buttonY + 9,
-                    selected ? 0xFFFFFFFF : 0xFFAAAAAA
+                    font,
+                    CATEGORIES[i],
+                    panelX + 20,
+                    buttonY + 9,
+                    selected ? 0xFFFFFFFF : 0xFFADB6C3
             );
         }
+    }
 
-        int editorX = panelX + 10;
-        int editorY = panelY + 65 + CATEGORIES.length * 31 + 10;
-
-        graphics.fill(
-                editorX, editorY,
-                editorX + SIDEBAR_WIDTH - 20, editorY + 25,
-                0xFF303F55
-        );
-
-        graphics.renderOutline(
-                editorX, editorY,
-                SIDEBAR_WIDTH - 20, 25,
-                0xFF505050
-        );
-
-        graphics.drawCenteredString(
-                font,
-                "HUD EDITOR",
-                editorX + (SIDEBAR_WIDTH - 20) / 2,
-                editorY + 9,
-                0xFFFFFFFF
-        );
-
+    private void renderModuleCards(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY
+    ) {
         String search = searchBox.getValue()
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
-        if (!search.equals(previousSearch)) {
-            previousSearch = search;
-            scrollOffset = 0;
-        }
-
-        graphics.drawString(
-                font,
-                search.isEmpty() ? selectedCategory : "Search results",
-                panelX + SIDEBAR_WIDTH + 20,
-                panelY + 60,
-                0xFFFFFFFF
-        );
-
-        graphics.drawString(
-                font,
-                search.isEmpty()
-                        ? "Manage your client modules"
-                        : "Searching every Lemur Client module",
-                panelX + SIDEBAR_WIDTH + 20,
-                panelY + 76,
-                0xFF999999
-        );
-
-        int sortX = panelX + PANEL_WIDTH - 145;
-        int sortY = panelY + 58;
-
-        graphics.fill(
-                sortX, sortY,
-                sortX + 125, sortY + 22,
-                enabledModulesOnTop ? 0xFF315D3B : 0xFF303030
-        );
-
-        graphics.renderOutline(
-                sortX, sortY,
-                125, 22,
-                0xFF505050
-        );
-
-        graphics.drawString(
-                font,
-                enabledModulesOnTop ? "ON TOP: ON" : "ON TOP: OFF",
-                sortX + 8,
-                sortY + 7,
-                0xFFFFFFFF
-        );
-
         List<ClientModule> visibleModules = getVisibleModules(search);
-        clampScroll(visibleModules);
-
-        int contentX = getContentX();
-        int contentY = getContentY();
-        int contentBottom = getContentBottom();
-
-        graphics.enableScissor(
-                contentX,
-                contentY,
-                panelX + PANEL_WIDTH - 12,
-                contentBottom
-        );
 
         for (int position = 0; position < visibleModules.size(); position++) {
             ClientModule module = visibleModules.get(position);
 
-            int column = position % 2;
-            int row = position / 2;
+            int x = cardX(position);
+            int y = cardY(position);
 
-            int cardX = contentX + column * (CARD_WIDTH + HORIZONTAL_GAP);
-            int cardY = contentY
-                    + row * (CARD_HEIGHT + VERTICAL_GAP)
-                    - scrollOffset;
+            boolean hovered = mouseX >= x
+                    && mouseX <= x + cardWidth
+                    && mouseY >= y
+                    && mouseY <= y + cardHeight;
 
-            graphics.fill(
-                    cardX, cardY,
-                    cardX + CARD_WIDTH, cardY + CARD_HEIGHT,
-                    0xFF252525
+            String key = module.getName();
+
+            float hover = animate(
+                    hoverProgress,
+                    "card_" + key,
+                    hovered ? 1.0f : 0.0f
             );
 
-            graphics.renderOutline(
-                    cardX, cardY,
-                    CARD_WIDTH, CARD_HEIGHT,
-                    0xFF454545
+            float enabled = animate(
+                    toggleProgress,
+                    key,
+                    module.isEnabled() ? 1.0f : 0.0f
             );
 
-            graphics.drawString(
-                    font,
-                    module.getName(),
-                    cardX + 12,
-                    cardY + 13,
-                    0xFFFFFFFF
+            int background = blend(
+                    0xFF242A33,
+                    0xFF202D27,
+                    enabled
             );
 
-            String description = module instanceof ClockModule
-                    ? "Time, MC clock and villager activity"
-                    : module.getDescription();
-
-            graphics.drawString(
-                    font,
-                    description,
-                    cardX + 12,
-                    cardY + 30,
-                    0xFF999999
+            background = blend(
+                    background,
+                    0xFF303A47,
+                    hover * 0.55f
             );
 
-            graphics.fill(
-                    cardX + 12,
-                    cardY + 55,
-                    cardX + 82,
-                    cardY + 78,
-                    0xFF414141
+            int outline = blend(
+                    0xFF353E49,
+                    0xFF347C50,
+                    enabled
             );
 
-            graphics.drawCenteredString(
-                    font,
-                    "SETTINGS",
-                    cardX + 47,
-                    cardY + 63,
-                    0xFFFFFFFF
+            outline = blend(
+                    outline,
+                    0xFF758397,
+                    hover * 0.55f
             );
 
-            graphics.fill(
-                    cardX + CARD_WIDTH - 65,
-                    cardY + 55,
-                    cardX + CARD_WIDTH - 13,
-                    cardY + 78,
-                    module.isEnabled() ? 0xFF315D3B : 0xFF414141
+            drawOutline(
+                    graphics,
+                    x,
+                    y,
+                    cardWidth,
+                    cardHeight,
+                    outline,
+                    background
             );
 
-            graphics.drawCenteredString(
-                    font,
-                    module.isEnabled() ? "ON" : "OFF",
-                    cardX + CARD_WIDTH - 39,
-                    cardY + 63,
-                    0xFFFFFFFF
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x + 8, y + 7);
+            graphics.pose().scale(1.5f, 1.5f);
+            graphics.renderItem(
+                    new ItemStack(getModuleItem(module)),
+                    0,
+                    0
             );
+            graphics.pose().popMatrix();
+
+            renderModuleName(graphics, module.getName(), x, y);
+
+            renderModuleToggle(graphics, module, x, y, enabled);
+            renderSettingsButton(graphics, x, y, mouseX, mouseY);
         }
 
         if (visibleModules.isEmpty()) {
             graphics.drawString(
                     font,
                     search.isEmpty()
-                            ? "No modules in this category yet."
+                            ? "No modules in this category."
                             : "No modules found.",
-                    contentX,
-                    contentY + 10,
-                    0xFF999999
+                    contentX(),
+                    contentY() + 12,
+                    0xFF9DA6B3
+            );
+        }
+    }
+
+    private void renderModuleName(
+            GuiGraphics graphics,
+            String name,
+            int x,
+            int y
+    ) {
+        int textX = x + 44;
+        int availableWidth = cardWidth - 52;
+
+        String firstLine = name;
+        String secondLine = null;
+
+        if (font.width(name) > availableWidth) {
+            int split = -1;
+
+            for (int i = name.length() - 1; i > 0; i--) {
+                if (name.charAt(i) == ' '
+                        && font.width(name.substring(0, i)) <= availableWidth) {
+                    split = i;
+                    break;
+                }
+            }
+
+            if (split > 0) {
+                firstLine = name.substring(0, split);
+                secondLine = name.substring(split + 1);
+            } else {
+                firstLine = font.plainSubstrByWidth(name, availableWidth);
+            }
+        }
+
+        if (secondLine != null
+                && font.width(secondLine) > availableWidth) {
+            secondLine = font.plainSubstrByWidth(
+                    secondLine,
+                    availableWidth
             );
         }
 
-        graphics.disableScissor();
-
-        if (getMaximumScroll(visibleModules) > 0) {
-            int scrollbarX = panelX + PANEL_WIDTH - 9;
-            int scrollbarY = contentY;
-            int scrollbarHeight = getContentHeight();
-
-            int thumbHeight = Math.max(
-                    25,
-                    scrollbarHeight * scrollbarHeight
-                            / (scrollbarHeight + getMaximumScroll(visibleModules))
+        if (secondLine == null) {
+            graphics.drawString(
+                    font,
+                    firstLine,
+                    textX,
+                    y + 17,
+                    0xFFF5F7FA
+            );
+        } else {
+            graphics.drawString(
+                    font,
+                    firstLine,
+                    textX,
+                    y + 10,
+                    0xFFF5F7FA
             );
 
-            int thumbTravel = scrollbarHeight - thumbHeight;
-
-            int thumbY = scrollbarY
-                    + (getMaximumScroll(visibleModules) == 0
-                    ? 0
-                    : thumbTravel * scrollOffset
-                    / getMaximumScroll(visibleModules));
-
-            graphics.fill(
-                    scrollbarX,
-                    scrollbarY,
-                    scrollbarX + 3,
-                    scrollbarY + scrollbarHeight,
-                    0xFF303030
-            );
-
-            graphics.fill(
-                    scrollbarX,
-                    thumbY,
-                    scrollbarX + 3,
-                    thumbY + thumbHeight,
-                    0xFF888888
+            graphics.drawString(
+                    font,
+                    secondLine,
+                    textX,
+                    y + 22,
+                    0xFFF5F7FA
             );
         }
+    }
 
-        super.render(graphics, mouseX, mouseY, partialTick);
+    private void renderModuleToggle(
+            GuiGraphics graphics,
+            ClientModule module,
+            int x,
+            int y,
+            float enabled
+    ) {
+        int toggleX = x + 11;
+        int toggleY = y + 51;
+
+        int trackColor = blend(
+                0xFF414956,
+                0xFF279B55,
+                enabled
+        );
+
+        drawRect(
+                graphics,
+                toggleX,
+                toggleY,
+                48,
+                18,
+                trackColor
+        );
+
+        int knobX = toggleX + 3 + Math.round(enabled * 30);
+
+        drawRect(
+                graphics,
+                knobX,
+                toggleY + 3,
+                12,
+                12,
+                0xFFFFFFFF
+        );
+
+        graphics.drawString(
+                font,
+                module.isEnabled() ? "ON" : "OFF",
+                module.isEnabled() ? toggleX + 8 : toggleX + 20,
+                toggleY + 5,
+                0xFFFFFFFF
+        );
+    }
+
+    private void renderSettingsButton(
+            GuiGraphics graphics,
+            int x,
+            int y,
+            int mouseX,
+            int mouseY
+    ) {
+        int buttonX = x + cardWidth - 28;
+        int buttonY = y + 49;
+
+        boolean hovered = mouseX >= buttonX
+                && mouseX <= buttonX + 21
+                && mouseY >= buttonY
+                && mouseY <= buttonY + 20;
+
+        float hover = animate(
+                hoverProgress,
+                "settings_" + x + "_" + y,
+                hovered ? 1.0f : 0.0f
+        );
+
+        drawOutline(
+                graphics,
+                buttonX,
+                buttonY,
+                21,
+                20,
+                blend(0xFF46515F, 0xFF8290A3, hover),
+                blend(0xFF303844, 0xFF465365, hover)
+        );
+
+        graphics.drawCenteredString(
+                font,
+                "⚙",
+                buttonX + 10,
+                buttonY + 6,
+                0xFFE0E5EC
+        );
+    }
+
+    private void renderHeader(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY
+    ) {
+        boolean hovered = mouseX >= sortX()
+                && mouseX <= sortX() + 109
+                && mouseY >= sortY()
+                && mouseY <= sortY() + 23;
+
+        float hover = animate(
+                hoverProgress,
+                "sort",
+                hovered ? 1.0f : 0.0f
+        );
+
+        drawOutline(
+                graphics,
+                sortX(),
+                sortY(),
+                109,
+                23,
+                blend(0xFF414955, 0xFF697789, hover),
+                blend(0xFF242A33, 0xFF343E4B, hover)
+        );
+
+        graphics.drawString(
+                font,
+                enabledModulesOnTop ? "SORT: ON TOP" : "SORT: A-Z",
+                sortX() + 9,
+                sortY() + 8,
+                0xFFE0E5EC
+        );
+    }
+
+    private void renderFooter(GuiGraphics graphics) {
+        int footerY = panelY + panelHeight - 25;
+
+        drawRect(
+                graphics,
+                panelX + SIDEBAR_WIDTH + 1,
+                footerY,
+                panelWidth - SIDEBAR_WIDTH - 2,
+                1,
+                0xFF303741
+        );
+
+        drawRect(
+                graphics,
+                panelX + 15,
+                footerY + 10,
+                6,
+                6,
+                0xFF42D477
+        );
+
+        graphics.drawString(
+                font,
+                "Lemur Client v1.0.0",
+                panelX + 28,
+                footerY + 9,
+                0xFFADB7C4
+        );
+
+        graphics.drawString(
+                font,
+                "Ready to play",
+                panelX + panelWidth - 91,
+                footerY + 9,
+                0xFF929DAA
+        );
     }
 
     private List<ClientModule> getVisibleModules(String search) {
@@ -388,15 +673,22 @@ public class LemurClickGui extends Screen {
                     boolean categoryMatches =
                             !search.isEmpty()
                                     || selectedCategory.equals("All")
-                                    || module.getCategory().getDisplayName()
+                                    || module.getCategory()
+                                    .getDisplayName()
                                     .equals(selectedCategory);
 
                     boolean searchMatches =
                             search.isEmpty()
-                                    || module.getName().toLowerCase(Locale.ROOT).contains(search)
-                                    || module.getDescription().toLowerCase(Locale.ROOT).contains(search)
-                                    || module.getCategory().getDisplayName()
-                                    .toLowerCase(Locale.ROOT).contains(search);
+                                    || module.getName()
+                                    .toLowerCase(Locale.ROOT)
+                                    .contains(search)
+                                    || module.getDescription()
+                                    .toLowerCase(Locale.ROOT)
+                                    .contains(search)
+                                    || module.getCategory()
+                                    .getDisplayName()
+                                    .toLowerCase(Locale.ROOT)
+                                    .contains(search);
 
                     return categoryMatches && searchMatches;
                 })
@@ -413,37 +705,10 @@ public class LemurClickGui extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(
-            double mouseX,
-            double mouseY,
-            double scrollX,
-            double scrollY
+    public boolean mouseClicked(
+            MouseButtonEvent click,
+            boolean doubled
     ) {
-        int contentX = getContentX();
-        int contentY = getContentY();
-        int contentRight = panelX + PANEL_WIDTH - 12;
-        int contentBottom = getContentBottom();
-
-        if (mouseX >= contentX && mouseX <= contentRight
-                && mouseY >= contentY && mouseY <= contentBottom) {
-
-            List<ClientModule> modules = getVisibleModules(
-                    searchBox.getValue().trim().toLowerCase(Locale.ROOT)
-            );
-
-            int oldOffset = scrollOffset;
-
-            scrollOffset -= (int) (scrollY * SCROLL_SPEED);
-            clampScroll(modules);
-
-            return oldOffset != scrollOffset || getMaximumScroll(modules) > 0;
-        }
-
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         double mouseX = click.x();
         double mouseY = click.y();
 
@@ -469,49 +734,25 @@ public class LemurClickGui extends Screen {
         }
 
         for (int i = 0; i < CATEGORIES.length; i++) {
-            int buttonY = panelY + 65 + i * 31;
+            int buttonY = panelY + 83 + i * 31;
 
-            if (mouseX >= panelX + 10
-                    && mouseX <= panelX + SIDEBAR_WIDTH - 10
+            if (mouseX >= panelX + 9
+                    && mouseX <= panelX + SIDEBAR_WIDTH - 9
                     && mouseY >= buttonY
                     && mouseY <= buttonY + 25) {
 
                 selectedCategory = CATEGORIES[i];
-                scrollOffset = 0;
                 return true;
             }
         }
 
-        int editorX = panelX + 10;
-        int editorY = panelY + 65 + CATEGORIES.length * 31 + 10;
-
-        if (mouseX >= editorX
-                && mouseX <= editorX + SIDEBAR_WIDTH - 20
-                && mouseY >= editorY
-                && mouseY <= editorY + 25) {
-
-            minecraft.setScreen(new HudEditorScreen());
-            return true;
-        }
-
-        int sortX = panelX + PANEL_WIDTH - 145;
-        int sortY = panelY + 58;
-
-        if (mouseX >= sortX && mouseX <= sortX + 125
-                && mouseY >= sortY && mouseY <= sortY + 22) {
+        if (mouseX >= sortX()
+                && mouseX <= sortX() + 109
+                && mouseY >= sortY()
+                && mouseY <= sortY() + 23) {
 
             enabledModulesOnTop = !enabledModulesOnTop;
             return true;
-        }
-
-        int contentX = getContentX();
-        int contentY = getContentY();
-
-        if (mouseX < contentX
-                || mouseX > panelX + PANEL_WIDTH - 12
-                || mouseY < contentY
-                || mouseY > getContentBottom()) {
-            return false;
         }
 
         String search = searchBox.getValue()
@@ -523,29 +764,29 @@ public class LemurClickGui extends Screen {
         for (int position = 0; position < visibleModules.size(); position++) {
             ClientModule module = visibleModules.get(position);
 
-            int column = position % 2;
-            int row = position / 2;
+            int x = cardX(position);
+            int y = cardY(position);
 
-            int cardX = contentX + column * (CARD_WIDTH + HORIZONTAL_GAP);
-            int cardY = contentY
-                    + row * (CARD_HEIGHT + VERTICAL_GAP)
-                    - scrollOffset;
-
-            if (mouseX >= cardX + 12 && mouseX <= cardX + 82
-                    && mouseY >= cardY + 55 && mouseY <= cardY + 78) {
-
-                minecraft.setScreen(new ModuleSettingsScreen(module, this));
-                return true;
+            if (mouseX < x || mouseX > x + cardWidth
+                    || mouseY < y || mouseY > y + cardHeight) {
+                continue;
             }
 
-            if (mouseX >= cardX + CARD_WIDTH - 65
-                    && mouseX <= cardX + CARD_WIDTH - 13
-                    && mouseY >= cardY + 55
-                    && mouseY <= cardY + 78) {
+            int toggleX = x + 11;
+            int toggleY = y + 51;
+
+            if (mouseX >= toggleX
+                    && mouseX <= toggleX + 48
+                    && mouseY >= toggleY
+                    && mouseY <= toggleY + 18) {
 
                 module.toggle();
+                ClientConfig.save();
                 return true;
             }
+
+            minecraft.setScreen(new ModuleSettingsScreen(module, this));
+            return true;
         }
 
         return false;

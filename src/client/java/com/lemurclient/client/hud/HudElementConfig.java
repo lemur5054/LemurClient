@@ -1,3 +1,4 @@
+
 package com.lemurclient.client.hud;
 
 public class HudElementConfig {
@@ -19,7 +20,7 @@ public class HudElementConfig {
     }
 
     public void setAnchor(HudAnchor anchor) {
-        this.anchor = anchor;
+        if (anchor != null) this.anchor = anchor;
     }
 
     public int getOffsetX() {
@@ -59,9 +60,7 @@ public class HudElementConfig {
     }
 
     public void setDisplayMode(DisplayMode displayMode) {
-        if (displayMode != null) {
-            this.displayMode = displayMode;
-        }
+        if (displayMode != null) this.displayMode = displayMode;
     }
 
     public boolean isSingleLine() {
@@ -78,21 +77,27 @@ public class HudElementConfig {
     }
 
     public int getX(int screenWidth, int elementWidth) {
+        int hotbarLeft = (screenWidth - 182) / 2;
+
         return switch (anchor) {
-            case TOP_CENTER, CENTER, BOTTOM_CENTER ->
+            case TOP_CENTER ->
                     (screenWidth - elementWidth) / 2 + offsetX;
-            case TOP_RIGHT, MIDDLE_RIGHT, BOTTOM_RIGHT ->
+            case TOP_RIGHT, BOTTOM_RIGHT ->
                     screenWidth - elementWidth - offsetX;
+            case HOTBAR_LEFT ->
+                    hotbarLeft - elementWidth - 4 + offsetX;
+            case HOTBAR_RIGHT ->
+                    hotbarLeft + 182 + 4 + offsetX;
             default -> offsetX;
         };
     }
 
     public int getY(int screenHeight, int elementHeight) {
         return switch (anchor) {
-            case MIDDLE_LEFT, CENTER, MIDDLE_RIGHT ->
-                    (screenHeight - elementHeight) / 2 + offsetY;
-            case BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT ->
+            case BOTTOM_LEFT, BOTTOM_RIGHT ->
                     screenHeight - elementHeight - offsetY;
+            case HOTBAR_LEFT, HOTBAR_RIGHT ->
+                    screenHeight - 22 + (22 - elementHeight) / 2 + offsetY;
             default -> offsetY;
         };
     }
