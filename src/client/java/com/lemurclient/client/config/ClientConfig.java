@@ -1,3 +1,4 @@
+
 package com.lemurclient.client.config;
 
 import com.google.gson.Gson;
@@ -10,6 +11,7 @@ import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.hud.HudAnchor;
 import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.ModuleManager;
+import com.lemurclient.client.module.impl.ArmorHudModule;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
@@ -112,77 +114,126 @@ public final class ClientConfig {
             }
 
             if (root.has("clock") && root.get("clock").isJsonObject()) {
-                JsonObject clockSettings = root.getAsJsonObject("clock");
-
-                ClockModule clock = ModuleManager.getModules().stream()
-                        .filter(module -> module instanceof ClockModule)
-                        .map(module -> (ClockModule) module)
-                        .findFirst()
-                        .orElse(null);
+                JsonObject settings = root.getAsJsonObject("clock");
+                ClockModule clock = findModule(ClockModule.class);
 
                 if (clock != null) {
-                    if (clockSettings.has("showRealTime")) {
-                        clock.setShowRealTime(clockSettings.get("showRealTime").getAsBoolean());
+                    if (settings.has("showRealTime")) {
+                        clock.setShowRealTime(settings.get("showRealTime").getAsBoolean());
                     }
 
-                    if (clockSettings.has("showMinecraftTime")) {
-                        clock.setShowMinecraftTime(clockSettings.get("showMinecraftTime").getAsBoolean());
+                    if (settings.has("showMinecraftTime")) {
+                        clock.setShowMinecraftTime(settings.get("showMinecraftTime").getAsBoolean());
                     }
 
-                    if (clockSettings.has("showVillagerStatus")) {
-                        clock.setShowVillagerStatus(clockSettings.get("showVillagerStatus").getAsBoolean());
+                    if (settings.has("showVillagerStatus")) {
+                        clock.setShowVillagerStatus(settings.get("showVillagerStatus").getAsBoolean());
                     }
 
-                    if (clockSettings.has("use24HourTime")) {
-                        clock.setUse24HourTime(clockSettings.get("use24HourTime").getAsBoolean());
+                    if (settings.has("use24HourTime")) {
+                        clock.setUse24HourTime(settings.get("use24HourTime").getAsBoolean());
                     }
                 }
             }
 
             if (root.has("coordinates") && root.get("coordinates").isJsonObject()) {
-                JsonObject coordinateSettings = root.getAsJsonObject("coordinates");
-
-                CoordinatesModule coordinates = ModuleManager.getModules().stream()
-                        .filter(module -> module instanceof CoordinatesModule)
-                        .map(module -> (CoordinatesModule) module)
-                        .findFirst()
-                        .orElse(null);
+                JsonObject settings = root.getAsJsonObject("coordinates");
+                CoordinatesModule coordinates = findModule(CoordinatesModule.class);
 
                 if (coordinates != null) {
-                    if (coordinateSettings.has("showX")) {
-                        coordinates.setShowX(coordinateSettings.get("showX").getAsBoolean());
+                    if (settings.has("showX")) {
+                        coordinates.setShowX(settings.get("showX").getAsBoolean());
                     }
 
-                    if (coordinateSettings.has("showY")) {
-                        coordinates.setShowY(coordinateSettings.get("showY").getAsBoolean());
+                    if (settings.has("showY")) {
+                        coordinates.setShowY(settings.get("showY").getAsBoolean());
                     }
 
-                    if (coordinateSettings.has("showZ")) {
-                        coordinates.setShowZ(coordinateSettings.get("showZ").getAsBoolean());
+                    if (settings.has("showZ")) {
+                        coordinates.setShowZ(settings.get("showZ").getAsBoolean());
                     }
                 }
             }
 
             if (root.has("fps") && root.get("fps").isJsonObject()) {
-                JsonObject fpsSettings = root.getAsJsonObject("fps");
-
-                FpsCounterModule fps = ModuleManager.getModules().stream()
-                        .filter(module -> module instanceof FpsCounterModule)
-                        .map(module -> (FpsCounterModule) module)
-                        .findFirst()
-                        .orElse(null);
+                JsonObject settings = root.getAsJsonObject("fps");
+                FpsCounterModule fps = findModule(FpsCounterModule.class);
 
                 if (fps != null) {
-                    if (fpsSettings.has("showAverageFps")) {
-                        fps.setShowAverageFps(fpsSettings.get("showAverageFps").getAsBoolean());
+                    if (settings.has("showAverageFps")) {
+                        fps.setShowAverageFps(settings.get("showAverageFps").getAsBoolean());
                     }
 
-                    if (fpsSettings.has("showOnePercentLow")) {
-                        fps.setShowOnePercentLow(fpsSettings.get("showOnePercentLow").getAsBoolean());
+                    if (settings.has("showOnePercentLow")) {
+                        fps.setShowOnePercentLow(settings.get("showOnePercentLow").getAsBoolean());
                     }
 
-                    if (fpsSettings.has("showHalfPercentLow")) {
-                        fps.setShowHalfPercentLow(fpsSettings.get("showHalfPercentLow").getAsBoolean());
+                    if (settings.has("showHalfPercentLow")) {
+                        fps.setShowHalfPercentLow(settings.get("showHalfPercentLow").getAsBoolean());
+                    }
+                }
+            }
+
+            if (root.has("armorHud") && root.get("armorHud").isJsonObject()) {
+                JsonObject settings = root.getAsJsonObject("armorHud");
+                ArmorHudModule armor = findModule(ArmorHudModule.class);
+
+                if (armor != null) {
+                    if (settings.has("durabilityDisplay")) {
+                        try {
+                            armor.setDurabilityDisplay(
+                                    ArmorHudModule.DurabilityDisplay.valueOf(
+                                            settings.get("durabilityDisplay").getAsString()
+                                    )
+                            );
+                        } catch (IllegalArgumentException ignored) {
+                        }
+                    }
+
+                    if (settings.has("style")) {
+                        try {
+                            armor.setStyle(
+                                    ArmorHudModule.Style.valueOf(
+                                            settings.get("style").getAsString()
+                                    )
+                            );
+                        } catch (IllegalArgumentException ignored) {
+                        }
+                    }
+
+                    if (settings.has("widgetShown")) {
+                        try {
+                            armor.setWidgetShown(
+                                    ArmorHudModule.WidgetShown.valueOf(
+                                            settings.get("widgetShown").getAsString()
+                                    )
+                            );
+                        } catch (IllegalArgumentException ignored) {
+                        }
+                    }
+
+                    if (settings.has("warningEnabled")) {
+                        armor.setWarningEnabled(settings.get("warningEnabled").getAsBoolean());
+                    }
+
+                    if (settings.has("warningThreshold")) {
+                        armor.setWarningThreshold(settings.get("warningThreshold").getAsInt());
+                    }
+
+                    if (settings.has("warningBobIntensity")) {
+                        armor.setWarningBobIntensity(settings.get("warningBobIntensity").getAsInt());
+                    }
+
+                    if (settings.has("reversed")) {
+                        armor.setReversed(settings.get("reversed").getAsBoolean());
+                    }
+
+                    if (settings.has("iconsShown")) {
+                        armor.setIconsShown(settings.get("iconsShown").getAsBoolean());
+                    }
+
+                    if (settings.has("playBreakSound")) {
+                        armor.setPlayBreakSound(settings.get("playBreakSound").getAsBoolean());
                     }
                 }
             }
@@ -190,6 +241,14 @@ public final class ClientConfig {
             System.err.println("Could not load Lemur Client configuration: "
                     + exception.getMessage());
         }
+    }
+
+    private static <T extends ClientModule> T findModule(Class<T> type) {
+        return ModuleManager.getModules().stream()
+                .filter(type::isInstance)
+                .map(type::cast)
+                .findFirst()
+                .orElse(null);
     }
 
     public static void save() {
@@ -202,6 +261,7 @@ public final class ClientConfig {
             JsonObject clockSettings = new JsonObject();
             JsonObject coordinateSettings = new JsonObject();
             JsonObject fpsSettings = new JsonObject();
+            JsonObject armorSettings = new JsonObject();
 
             for (ClientModule module : ModuleManager.getModules()) {
                 modules.addProperty(module.getName(), module.isEnabled());
@@ -239,6 +299,18 @@ public final class ClientConfig {
                     fpsSettings.addProperty("showOnePercentLow", fps.isShowOnePercentLow());
                     fpsSettings.addProperty("showHalfPercentLow", fps.isShowHalfPercentLow());
                 }
+
+                if (module instanceof ArmorHudModule armor) {
+                    armorSettings.addProperty("durabilityDisplay", armor.getDurabilityDisplay().name());
+                    armorSettings.addProperty("style", armor.getStyle().name());
+                    armorSettings.addProperty("widgetShown", armor.getWidgetShown().name());
+                    armorSettings.addProperty("warningEnabled", armor.isWarningEnabled());
+                    armorSettings.addProperty("warningThreshold", armor.getWarningThreshold());
+                    armorSettings.addProperty("warningBobIntensity", armor.getWarningBobIntensity());
+                    armorSettings.addProperty("reversed", armor.isReversed());
+                    armorSettings.addProperty("iconsShown", armor.isIconsShown());
+                    armorSettings.addProperty("playBreakSound", armor.isPlayBreakSound());
+                }
             }
 
             root.add("modules", modules);
@@ -246,6 +318,7 @@ public final class ClientConfig {
             root.add("clock", clockSettings);
             root.add("coordinates", coordinateSettings);
             root.add("fps", fpsSettings);
+            root.add("armorHud", armorSettings);
 
             try (Writer writer = Files.newBufferedWriter(CONFIG_FILE)) {
                 GSON.toJson(root, writer);

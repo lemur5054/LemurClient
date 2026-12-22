@@ -4,12 +4,14 @@ import com.lemurclient.client.config.ClientConfig;
 import com.lemurclient.client.gui.HudEditorScreen;
 import com.lemurclient.client.gui.LemurClickGui;
 import com.lemurclient.client.hud.HudManager;
+import com.lemurclient.client.map.MapDataCache;
 import com.lemurclient.client.module.ModuleManager;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 
@@ -35,8 +37,17 @@ public class LemurClientClient implements ClientModInitializer {
 		ModuleManager.initialize();
 		ClientConfig.load();
 
-		ClientLifecycleEvents.CLIENT_STOPPING.register(client ->
-				ClientConfig.save()
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+			MapDataCache.flush(client.level);
+			ClientConfig.save();
+		});
+
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+				MapDataCache.beginSession(client)
+		);
+
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+				MapDataCache.endSession(client.level)
 		);
 
 		openMenuKey = KeyBindingHelper.registerKeyBinding(
@@ -70,6 +81,10 @@ public class LemurClientClient implements ClientModInitializer {
 		);
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.level != null && client.level.getGameTime() % 100 == 0) {
+				MapDataCache.flush(client.level);
+			}
+
 			while (openMenuKey.consumeClick()) {
 				if (client.screen instanceof LemurClickGui) {
 					client.setScreen(null);

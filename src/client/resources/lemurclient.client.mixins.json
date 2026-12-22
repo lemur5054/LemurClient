@@ -5,7 +5,11 @@
 	"compatibilityLevel": "JAVA_21",
 	"client": [
 		"ExampleClientMixin",
-		"StatusEffectsHudMixin"
+		"StatusEffectsHudMixin",
+		"MapPreviewSlotMixin",
+		"MapDataReceivedMixin",
+		"LevelSwapMixin",
+		"InventoryMenuAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

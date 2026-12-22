@@ -7,6 +7,7 @@ import com.lemurclient.client.hud.HudElement;
 import com.lemurclient.client.hud.HudElementConfig;
 import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.module.ClientModule;
+import com.lemurclient.client.module.impl.ArmorHudModule;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
@@ -72,6 +73,8 @@ public class ModuleSettingsScreen extends Screen {
     private final Map<String, Float> toggleProgress = new HashMap<>();
 
     private boolean draggingScale;
+    private boolean draggingWarningThreshold;
+    private boolean draggingWarningBobIntensity;
 
     public ModuleSettingsScreen(ClientModule module, Screen parent) {
         super(Component.literal(module.getName() + " Settings"));
@@ -86,7 +89,11 @@ public class ModuleSettingsScreen extends Screen {
     }
 
     private boolean isArmorHud() {
-        return module.getName().equalsIgnoreCase("Armor HUD");
+        return module instanceof ArmorHudModule;
+    }
+
+    private ArmorHudModule getArmorModule() {
+        return isArmorHud() ? (ArmorHudModule) module : null;
     }
 
     private int panelX() {
@@ -114,7 +121,7 @@ public class ModuleSettingsScreen extends Screen {
     }
 
     private int presetY() {
-        return panelY() + 225;
+        return panelY() + (isArmorHud() ? 267 : 225);
     }
 
     private int configureY() {
@@ -134,11 +141,19 @@ public class ModuleSettingsScreen extends Screen {
     }
 
     private int previewY() {
-        return panelY() + 180;
+        return panelY() + (isArmorHud() ? 218 : 180);
     }
 
     private int controlX() {
         return leftX() + 180;
+    }
+
+    private int warningThresholdY() {
+        return panelY() + (isArmorHud() ? 165 : 137);
+    }
+
+    private int warningBobIntensityY() {
+        return panelY() + 195;
     }
 
     private boolean hasOptions() {
@@ -342,7 +357,7 @@ public class ModuleSettingsScreen extends Screen {
     }
 
     private void resolveElementPosition() {
-        if (element == null || minecraft == null) {
+        if (element == null || minecraft == null || isArmorHud()) {
             return;
         }
 
@@ -365,6 +380,78 @@ public class ModuleSettingsScreen extends Screen {
         ));
 
         element.getConfig().setScale((float) (0.5 + progress * 2.5));
+    }
+
+    private void updateWarningThreshold(double mouseX) {
+        ArmorHudModule armor = getArmorModule();
+
+        if (armor == null) {
+            return;
+        }
+
+        double progress = Math.max(0.0, Math.min(
+                1.0,
+                (mouseX - rightX()) / COLUMN_WIDTH
+        ));
+
+        armor.setWarningThreshold(1 + (int) Math.round(progress * 99));
+    }
+
+    private void updateWarningBobIntensity(double mouseX) {
+        ArmorHudModule armor = getArmorModule();
+
+        if (armor == null) {
+            return;
+        }
+
+        double progress = Math.max(0.0, Math.min(
+                1.0,
+                (mouseX - rightX()) / COLUMN_WIDTH
+        ));
+
+        armor.setWarningBobIntensity((int) Math.round(progress * 6));
+    }
+
+    private void cycleDurabilityDisplay() {
+        ArmorHudModule armor = getArmorModule();
+
+        if (armor == null) {
+            return;
+        }
+
+        ArmorHudModule.DurabilityDisplay[] modes =
+                ArmorHudModule.DurabilityDisplay.values();
+
+        int next = (armor.getDurabilityDisplay().ordinal() + 1) % modes.length;
+
+        armor.setDurabilityDisplay(modes[next]);
+        ClientConfig.save();
+    }
+
+    private void cycleArmorStyle() {
+        ArmorHudModule armor = getArmorModule();
+
+        if (armor == null) return;
+
+        ArmorHudModule.Style[] styles = ArmorHudModule.Style.values();
+        int next = (armor.getStyle().ordinal() + 1) % styles.length;
+
+        armor.setStyle(styles[next]);
+        ClientConfig.save();
+    }
+
+    private void cycleArmorVisibility() {
+        ArmorHudModule armor = getArmorModule();
+
+        if (armor == null) return;
+
+        ArmorHudModule.WidgetShown[] modes =
+                ArmorHudModule.WidgetShown.values();
+
+        int next = (armor.getWidgetShown().ordinal() + 1) % modes.length;
+
+        armor.setWidgetShown(modes[next]);
+        ClientConfig.save();
     }
 
     private void resetSettings() {
@@ -392,9 +479,11 @@ public class ModuleSettingsScreen extends Screen {
                 element.getConfig().setDisplayMode(
                         HudElementConfig.DisplayMode.SINGLE_LINE
                 );
-            }
 
-            resolveElementPosition();
+                getArmorModule().resetOptions();
+            } else {
+                resolveElementPosition();
+            }
         }
 
         if (module instanceof ClockModule clock) {
@@ -414,6 +503,8 @@ public class ModuleSettingsScreen extends Screen {
 
         ClientConfig.save();
         draggingScale = false;
+        draggingWarningThreshold = false;
+        draggingWarningBobIntensity = false;
     }
 
     private void toggleDisplayMode() {
@@ -425,7 +516,10 @@ public class ModuleSettingsScreen extends Screen {
                         : HudElementConfig.DisplayMode.SINGLE_LINE
         );
 
-        resolveElementPosition();
+        if (!isArmorHud()) {
+            resolveElementPosition();
+        }
+
         ClientConfig.save();
     }
 
@@ -534,6 +628,43 @@ public class ModuleSettingsScreen extends Screen {
         renderSwitch(graphics, controlX(), y + 3, enabled, animationKey);
     }
 
+    private void renderSlider(
+            GuiGraphics graphics,
+            int x,
+            int y,
+            int sliderWidth,
+            int value,
+            int maximum
+    ) {
+        int knobX = x + Math.round(
+                (value / (float) maximum) * sliderWidth
+        );
+
+        graphics.fill(
+                x,
+                y,
+                x + sliderWidth,
+                y + 5,
+                0xFF414955
+        );
+
+        graphics.fill(
+                x,
+                y,
+                knobX,
+                y + 5,
+                0xFF279B55
+        );
+
+        graphics.fill(
+                knobX - 4,
+                y - 4,
+                knobX + 5,
+                y + 9,
+                0xFFFFFFFF
+        );
+    }
+
     private void renderPositionPresets(
             GuiGraphics graphics,
             int mouseX,
@@ -561,6 +692,153 @@ public class ModuleSettingsScreen extends Screen {
         );
     }
 
+    private void renderArmorControls(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY
+    ) {
+        ArmorHudModule armor = getArmorModule();
+
+        if (armor == null) {
+            return;
+        }
+
+        int styleY = panelY() + 45;
+        int visibilityY = panelY() + 73;
+        int durabilityY = panelY() + 101;
+        int warningY = panelY() + 133;
+        int thresholdY = warningThresholdY();
+        int bobY = warningBobIntensityY();
+
+        String styleName = switch (armor.getStyle()) {
+            case HOTBAR -> "HOTBAR";
+            case ROUNDED_CORNERS -> "ROUNDED CORNERS";
+            case ROUNDED -> "ROUNDED";
+            case NONE -> "NONE";
+        };
+
+        String visibilityName = switch (armor.getWidgetShown()) {
+            case ALWAYS -> "ALWAYS";
+            case IF_ANY_PRESENT -> "ANY PRESENT";
+            case NOT_EMPTY -> "NOT EMPTY";
+            case DAMAGED_PIECES -> "DAMAGED PIECES";
+        };
+
+        String durabilityName = switch (armor.getDurabilityDisplay()) {
+            case BAR -> "BAR";
+            case NUMERIC -> "NUMERIC";
+            case PERCENTAGE -> "PERCENTAGE";
+        };
+
+        drawButton(
+                graphics,
+                "STYLE: " + styleName,
+                rightX(),
+                styleY,
+                COLUMN_WIDTH,
+                24,
+                false,
+                mouseX >= rightX()
+                        && mouseX <= rightX() + COLUMN_WIDTH
+                        && mouseY >= styleY
+                        && mouseY <= styleY + 24
+        );
+
+        drawButton(
+                graphics,
+                "SHOW: " + visibilityName,
+                rightX(),
+                visibilityY,
+                COLUMN_WIDTH,
+                24,
+                false,
+                mouseX >= rightX()
+                        && mouseX <= rightX() + COLUMN_WIDTH
+                        && mouseY >= visibilityY
+                        && mouseY <= visibilityY + 24
+        );
+
+        drawButton(
+                graphics,
+                "DURABILITY: " + durabilityName,
+                rightX(),
+                durabilityY,
+                COLUMN_WIDTH,
+                24,
+                false,
+                mouseX >= rightX()
+                        && mouseX <= rightX() + COLUMN_WIDTH
+                        && mouseY >= durabilityY
+                        && mouseY <= durabilityY + 24
+        );
+
+        graphics.drawString(
+                font,
+                "LOW DURABILITY WARNING",
+                rightX(),
+                warningY + 5,
+                0xFFE5EAF0
+        );
+
+        renderSwitch(
+                graphics,
+                rightX() + COLUMN_WIDTH - 48,
+                warningY,
+                armor.isWarningEnabled(),
+                "armor_warning"
+        );
+
+        graphics.drawString(
+                font,
+                "WARNING THRESHOLD",
+                rightX(),
+                thresholdY - 13,
+                0xFF9DA7B5
+        );
+
+        graphics.drawString(
+                font,
+                armor.getWarningThreshold() + "%",
+                rightX() + COLUMN_WIDTH - 32,
+                thresholdY - 13,
+                0xFFE5EAF0
+        );
+
+        renderSlider(
+                graphics,
+                rightX(),
+                thresholdY,
+                COLUMN_WIDTH,
+                armor.getWarningThreshold() - 1,
+                99
+        );
+
+        graphics.drawString(
+                font,
+                "WARNING ANIMATION",
+                rightX(),
+                bobY - 13,
+                0xFF9DA7B5
+        );
+
+        graphics.drawString(
+                font,
+                String.valueOf(armor.getWarningBobIntensity()),
+                rightX() + COLUMN_WIDTH - 10,
+                bobY - 13,
+                0xFFE5EAF0
+        );
+
+        renderSlider(
+                graphics,
+                rightX(),
+                bobY,
+                COLUMN_WIDTH,
+                armor.getWarningBobIntensity(),
+                6
+        );
+    }
+
     private void renderPreview(
             GuiGraphics graphics,
             int mouseX,
@@ -569,9 +847,9 @@ public class ModuleSettingsScreen extends Screen {
         int previewX = rightX();
         int previewY = previewY();
         int previewWidth = COLUMN_WIDTH;
-        int previewHeight = 115;
+        int previewHeight = isArmorHud() ? 65 : 115;
 
-        graphics.drawString(font, "HUD PREVIEW", previewX, previewY - 17, 0xFF9DA7B5);
+        graphics.drawString(font, "HUD PREVIEW", previewX, previewY - 15, 0xFF9DA7B5);
 
         drawPanel(graphics, previewX, previewY, previewWidth, previewHeight);
 
@@ -631,18 +909,14 @@ public class ModuleSettingsScreen extends Screen {
                 0xFFE5EAF0
         );
 
-        int trackX = leftX();
-        int trackY = sliderY();
-        int trackWidth = sliderWidth();
-
-        graphics.fill(trackX, trackY, trackX + trackWidth, trackY + 5, 0xFF414955);
-
-        int knobX = trackX + Math.round(
-                ((scale - 0.5f) / 2.5f) * trackWidth
+        renderSlider(
+                graphics,
+                leftX(),
+                sliderY(),
+                sliderWidth(),
+                Math.round((scale - 0.5f) * 100),
+                250
         );
-
-        graphics.fill(trackX, trackY, knobX, trackY + 5, 0xFF279B55);
-        graphics.fill(knobX - 4, trackY - 4, knobX + 5, trackY + 9, 0xFFFFFFFF);
     }
 
     private void renderOptionsButton(
@@ -797,7 +1071,10 @@ public class ModuleSettingsScreen extends Screen {
         element.getConfig().setOffsetX(centeredX || hotbar ? 0 : 8);
         element.getConfig().setOffsetY(hotbar ? 0 : 8);
 
-        resolveElementPosition();
+        if (!isArmorHud()) {
+            resolveElementPosition();
+        }
+
         ClientConfig.save();
     }
 
@@ -834,28 +1111,63 @@ public class ModuleSettingsScreen extends Screen {
         if (element != null) {
             renderSizeSlider(graphics);
 
-            renderToggle(
-                    graphics,
-                    isArmorHud() ? "Vertical Mode" : "Single Line",
-                    displayModeY(),
-                    isArmorHud()
-                            ? !element.getConfig().isSingleLine()
-                            : element.getConfig().isSingleLine(),
-                    "display_mode"
-            );
+            if (isArmorHud()) {
+                renderToggle(
+                        graphics,
+                        "Vertical Mode",
+                        displayModeY(),
+                        !element.getConfig().isSingleLine(),
+                        "display_mode"
+                );
 
-            renderToggle(
-                    graphics,
-                    "Background",
-                    backgroundY(),
-                    element.getConfig().hasBackground(),
-                    "background"
-            );
+                ArmorHudModule armor = getArmorModule();
 
-            renderPositionPresets(graphics, mouseX, mouseY);
+                renderToggle(
+                        graphics,
+                        "Reverse Order",
+                        panelY() + 177,
+                        armor.isReversed(),
+                        "armor_reversed"
+                );
 
-            if (!isArmorHud()) {
+                renderToggle(
+                        graphics,
+                        "Show Icons",
+                        panelY() + 207,
+                        armor.isIconsShown(),
+                        "armor_icons"
+                );
+
+                renderToggle(
+                        graphics,
+                        "Break Sound",
+                        panelY() + 237,
+                        armor.isPlayBreakSound(),
+                        "armor_sound"
+                );
+            } else {
+                renderToggle(
+                        graphics,
+                        "Single Line",
+                        displayModeY(),
+                        element.getConfig().isSingleLine(),
+                        "display_mode"
+                );
+
+                renderToggle(
+                        graphics,
+                        "Background",
+                        backgroundY(),
+                        element.getConfig().hasBackground(),
+                        "background"
+                );
+
+                renderPositionPresets(graphics, mouseX, mouseY);
                 renderConfigureButton(graphics, mouseX, mouseY);
+            }
+
+            if (isArmorHud()) {
+                renderPositionPresets(graphics, mouseX, mouseY);
             }
         } else {
             graphics.drawString(
@@ -867,7 +1179,9 @@ public class ModuleSettingsScreen extends Screen {
             );
         }
 
-        if (hasOptions()) {
+        if (isArmorHud()) {
+            renderArmorControls(graphics, mouseX, mouseY);
+        } else if (hasOptions()) {
             renderOptionsButton(graphics, mouseX, mouseY);
         }
 
@@ -893,12 +1207,76 @@ public class ModuleSettingsScreen extends Screen {
                 && mouseY >= top + 43 && mouseY <= top + 74) {
             module.toggle();
 
-            if (module.isEnabled()) {
+            if (module.isEnabled() && !isArmorHud()) {
                 resolveElementPosition();
             }
 
             ClientConfig.save();
             return true;
+        }
+
+        if (isArmorHud()) {
+            ArmorHudModule armor = getArmorModule();
+
+            int styleY = panelY() + 45;
+            int visibilityY = panelY() + 73;
+            int durabilityY = panelY() + 101;
+            int warningY = panelY() + 133;
+            int thresholdY = warningThresholdY();
+            int bobY = warningBobIntensityY();
+
+            if (mouseX >= rightX()
+                    && mouseX <= rightX() + COLUMN_WIDTH
+                    && mouseY >= styleY
+                    && mouseY <= styleY + 24) {
+                cycleArmorStyle();
+                return true;
+            }
+
+            if (mouseX >= rightX()
+                    && mouseX <= rightX() + COLUMN_WIDTH
+                    && mouseY >= visibilityY
+                    && mouseY <= visibilityY + 24) {
+                cycleArmorVisibility();
+                return true;
+            }
+
+            if (mouseX >= rightX()
+                    && mouseX <= rightX() + COLUMN_WIDTH
+                    && mouseY >= durabilityY
+                    && mouseY <= durabilityY + 24) {
+                cycleDurabilityDisplay();
+                return true;
+            }
+
+            if (mouseX >= rightX() + COLUMN_WIDTH - 48
+                    && mouseX <= rightX() + COLUMN_WIDTH
+                    && mouseY >= warningY
+                    && mouseY <= warningY + 18) {
+                armor.setWarningEnabled(!armor.isWarningEnabled());
+                ClientConfig.save();
+                return true;
+            }
+
+            if (mouseX >= rightX()
+                    && mouseX <= rightX() + COLUMN_WIDTH
+                    && mouseY >= thresholdY - 6
+                    && mouseY <= thresholdY + 10) {
+                draggingWarningThreshold = true;
+                updateWarningThreshold(mouseX);
+                ClientConfig.save();
+                return true;
+            }
+
+            if (mouseX >= rightX()
+                    && mouseX <= rightX() + COLUMN_WIDTH
+                    && mouseY >= bobY - 6
+                    && mouseY <= bobY + 10) {
+                draggingWarningBobIntensity = true;
+                updateWarningBobIntensity(mouseX);
+                ClientConfig.save();
+                return true;
+            }
         }
 
         if (hasOptions()
@@ -937,7 +1315,36 @@ public class ModuleSettingsScreen extends Screen {
                 return true;
             }
 
-            if (mouseX >= controlX()
+            if (isArmorHud()) {
+                ArmorHudModule armor = getArmorModule();
+
+                if (mouseX >= controlX()
+                        && mouseX <= controlX() + 48
+                        && mouseY >= panelY() + 180
+                        && mouseY <= panelY() + 198) {
+                    armor.setReversed(!armor.isReversed());
+                    ClientConfig.save();
+                    return true;
+                }
+
+                if (mouseX >= controlX()
+                        && mouseX <= controlX() + 48
+                        && mouseY >= panelY() + 210
+                        && mouseY <= panelY() + 228) {
+                    armor.setIconsShown(!armor.isIconsShown());
+                    ClientConfig.save();
+                    return true;
+                }
+
+                if (mouseX >= controlX()
+                        && mouseX <= controlX() + 48
+                        && mouseY >= panelY() + 240
+                        && mouseY <= panelY() + 258) {
+                    armor.setPlayBreakSound(!armor.isPlayBreakSound());
+                    ClientConfig.save();
+                    return true;
+                }
+            } else if (mouseX >= controlX()
                     && mouseX <= controlX() + 48
                     && mouseY >= backgroundY() + 3
                     && mouseY <= backgroundY() + 21) {
@@ -986,6 +1393,18 @@ public class ModuleSettingsScreen extends Screen {
             return true;
         }
 
+        if (draggingWarningThreshold) {
+            updateWarningThreshold(click.x());
+            ClientConfig.save();
+            return true;
+        }
+
+        if (draggingWarningBobIntensity) {
+            updateWarningBobIntensity(click.x());
+            ClientConfig.save();
+            return true;
+        }
+
         return super.mouseDragged(click, dragX, dragY);
     }
 
@@ -993,11 +1412,20 @@ public class ModuleSettingsScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent click) {
         if (click.button() == 0) {
             if (draggingScale) {
-                resolveElementPosition();
+                if (!isArmorHud()) {
+                    resolveElementPosition();
+                }
+
+                ClientConfig.save();
+            }
+
+            if (draggingWarningThreshold || draggingWarningBobIntensity) {
                 ClientConfig.save();
             }
 
             draggingScale = false;
+            draggingWarningThreshold = false;
+            draggingWarningBobIntensity = false;
         }
 
         return super.mouseReleased(click);

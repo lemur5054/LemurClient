@@ -15,6 +15,7 @@ import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
 import com.lemurclient.client.module.impl.SpeedModule;
 import com.lemurclient.client.module.impl.StatusEffectsModule;
+import com.lemurclient.client.module.impl.MapPreviewModule;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,6 +34,9 @@ public final class ModuleManager {
         if (initialized) {
             return;
         }
+
+        MapPreviewModule mapPreview = new MapPreviewModule();
+        register(mapPreview);
 
         ClockModule clock = new ClockModule();
         register(clock);
