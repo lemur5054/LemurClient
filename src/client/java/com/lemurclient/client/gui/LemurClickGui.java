@@ -4,6 +4,14 @@ package com.lemurclient.client.gui;
 import com.lemurclient.client.config.ClientConfig;
 import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.ModuleManager;
+import com.lemurclient.client.module.impl.ArmorHudModule;
+import com.lemurclient.client.module.impl.ClockModule;
+import com.lemurclient.client.module.impl.CompassModule;
+import com.lemurclient.client.module.impl.CoordinatesModule;
+import com.lemurclient.client.module.impl.FpsCounterModule;
+import com.lemurclient.client.module.impl.SpeedModule;
+import com.lemurclient.client.module.impl.StatusEffectsModule;
+import com.lemurclient.client.module.impl.MapPreviewModule;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -704,6 +712,42 @@ public class LemurClickGui extends Screen {
                 .toList();
     }
 
+    private Screen createSettingsScreen(ClientModule module) {
+        if (module instanceof ClockModule clock) {
+            return new ClockSettingsScreen(clock, this);
+        }
+
+        if (module instanceof CoordinatesModule coordinates) {
+            return new CoordinatesSettingsScreen(coordinates, this);
+        }
+
+        if (module instanceof FpsCounterModule fps) {
+            return new FpsSettingsScreen(fps, this);
+        }
+
+        if (module instanceof ArmorHudModule armor) {
+            return new ArmorSettingsScreen(armor, this);
+        }
+
+        if (module instanceof CompassModule compass) {
+            return new CompassSettingsScreen(compass, this);
+        }
+
+        if (module instanceof SpeedModule speed) {
+            return new SpeedSettingsScreen(speed, this);
+        }
+
+        if (module instanceof MapPreviewModule mapPreview) {
+            return new MapPreviewSettingsScreen(mapPreview, this);
+        }
+
+        if (module instanceof StatusEffectsModule statusEffects) {
+            return new StatusEffectsSettingsScreen(statusEffects, this);
+        }
+
+        return new ModuleSettingsScreen(module, this);
+    }
+
     @Override
     public boolean mouseClicked(
             MouseButtonEvent click,
@@ -785,7 +829,7 @@ public class LemurClickGui extends Screen {
                 return true;
             }
 
-            minecraft.setScreen(new ModuleSettingsScreen(module, this));
+            minecraft.setScreen(createSettingsScreen(module));
             return true;
         }
 

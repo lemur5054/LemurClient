@@ -1,159 +1,103 @@
+
 package com.lemurclient.client.gui;
 
 import com.lemurclient.client.config.ClientConfig;
 import com.lemurclient.client.module.impl.FpsCounterModule;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
-public class FpsSettingsScreen extends Screen {
+public class FpsSettingsScreen extends HudModuleSettingsScreen {
 
-    private static final int PANEL_WIDTH = 380;
-    private static final int PANEL_HEIGHT = 230;
+    private final FpsCounterModule fps;
 
-    private final FpsCounterModule module;
-    private final Screen parent;
-
-    public FpsSettingsScreen(FpsCounterModule module, Screen parent) {
-        super(Component.literal("FPS Options"));
-        this.module = module;
-        this.parent = parent;
+    public FpsSettingsScreen(FpsCounterModule module, net.minecraft.client.gui.screens.Screen parent) {
+        super(module, parent);
+        this.fps = module;
     }
 
-    private int panelX() {
-        return (width - PANEL_WIDTH) / 2;
+    @Override
+    protected int panelX() {
+        return (width - 600) / 2;
     }
 
-    private int panelY() {
-        return (height - PANEL_HEIGHT) / 2;
+    @Override
+    protected int panelY() {
+        return (height - 340) / 2;
     }
 
-    private int rowY(int index) {
-        return panelY() + 65 + index * 38;
+    @Override
+    protected int rightX() {
+        return panelX() + 326;
     }
 
-    private void renderOption(
+    private int optionY(int index) {
+        return panelY() + 80 + index * 25;
+    }
+
+    private void drawOption(
             GuiGraphics graphics,
             String label,
             boolean enabled,
-            int y
+            int y,
+            int mouseX,
+            int mouseY
     ) {
+        int x = rightX();
+        int buttonWidth = 250;
+        int buttonHeight = 22;
+
+        boolean hovered = mouseX >= x
+                && mouseX <= x + buttonWidth
+                && mouseY >= y
+                && mouseY <= y + buttonHeight;
+
+        int background = hovered ? 0xFF303A47 : 0xFF242A33;
+        int border = hovered ? 0xFF758397 : 0xFF414955;
+
+        graphics.fill(x, y, x + buttonWidth, y + buttonHeight, background);
+        graphics.renderOutline(x, y, buttonWidth, buttonHeight, border);
+
+        graphics.drawString(font, label, x + 8, y + 7, 0xFFE5EAF0);
+
+        String value = enabled ? "ON" : "OFF";
+
         graphics.drawString(
                 font,
-                label,
-                panelX() + 25,
-                y + 8,
-                0xFFFFFFFF
-        );
-
-        graphics.fill(
-                panelX() + PANEL_WIDTH - 100,
-                y,
-                panelX() + PANEL_WIDTH - 25,
-                y + 25,
-                enabled ? 0xFF315D3B : 0xFF414141
-        );
-
-        graphics.renderOutline(
-                panelX() + PANEL_WIDTH - 100,
-                y,
-                75,
-                25,
-                0xFF555555
-        );
-
-        graphics.drawCenteredString(
-                font,
-                enabled ? "ON" : "OFF",
-                panelX() + PANEL_WIDTH - 62,
-                y + 8,
-                0xFFFFFFFF
+                value,
+                x + buttonWidth - font.width(value) - 8,
+                y + 7,
+                enabled ? 0xFF48D477 : 0xFFAAAAAA
         );
     }
 
     @Override
-    public void render(
-            GuiGraphics graphics,
-            int mouseX,
-            int mouseY,
-            float delta
-    ) {
-        graphics.fill(0, 0, width, height, 0x00000000);
-
-        int left = panelX();
-        int top = panelY();
-
-        graphics.fill(
-                left,
-                top,
-                left + PANEL_WIDTH,
-                top + PANEL_HEIGHT,
-                0xF0181818
-        );
-
-        graphics.renderOutline(
-                left,
-                top,
-                PANEL_WIDTH,
-                PANEL_HEIGHT,
-                0xFF414141
-        );
-
-        graphics.drawCenteredString(
-                font,
-                "FPS OPTIONS",
-                width / 2,
-                top + 20,
-                0xFFFFFFFF
-        );
-
-        renderOption(graphics, "Average FPS", module.isShowAverageFps(), rowY(0));
-        renderOption(graphics, "1% Low FPS", module.isShowOnePercentLow(), rowY(1));
-        renderOption(graphics, "0.5% Low FPS", module.isShowHalfPercentLow(), rowY(2));
-
-        int buttonY = top + PANEL_HEIGHT - 38;
-
-        graphics.fill(
-                left + 25,
-                buttonY,
-                left + PANEL_WIDTH - 25,
-                buttonY + 25,
-                0xFF414141
-        );
-
-        graphics.drawCenteredString(
-                font,
-                "BACK",
-                width / 2,
-                buttonY + 8,
-                0xFFFFFFFF
-        );
-
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.render(graphics, mouseX, mouseY, delta);
+
+        drawOption(graphics, "AVERAGE FPS", fps.isShowAverageFps(), optionY(0), mouseX, mouseY);
+        drawOption(graphics, "1% LOW FPS", fps.isShowOnePercentLow(), optionY(1), mouseX, mouseY);
+        drawOption(graphics, "0.5% LOW FPS", fps.isShowHalfPercentLow(), optionY(2), mouseX, mouseY);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
-        if (click.button() != 0) {
-            return super.mouseClicked(click, doubleClick);
-        }
+        if (click.button() == 0) {
+            double mouseX = click.x();
+            double mouseY = click.y();
 
-        double mouseX = click.x();
-        double mouseY = click.y();
+            int x = rightX();
 
-        int buttonX = panelX() + PANEL_WIDTH - 100;
-
-        if (mouseX >= buttonX && mouseX <= buttonX + 75) {
             for (int i = 0; i < 3; i++) {
-                int y = rowY(i);
+                int y = optionY(i);
 
-                if (mouseY >= y && mouseY <= y + 25) {
+                if (mouseX >= x && mouseX <= x + 250
+                        && mouseY >= y && mouseY <= y + 22) {
+
                     switch (i) {
-                        case 0 -> module.setShowAverageFps(!module.isShowAverageFps());
-                        case 1 -> module.setShowOnePercentLow(!module.isShowOnePercentLow());
-                        case 2 -> module.setShowHalfPercentLow(!module.isShowHalfPercentLow());
+                        case 0 -> fps.setShowAverageFps(!fps.isShowAverageFps());
+                        case 1 -> fps.setShowOnePercentLow(!fps.isShowOnePercentLow());
+                        case 2 -> fps.setShowHalfPercentLow(!fps.isShowHalfPercentLow());
                     }
 
                     ClientConfig.save();
@@ -162,24 +106,7 @@ public class FpsSettingsScreen extends Screen {
             }
         }
 
-        int buttonY = panelY() + PANEL_HEIGHT - 38;
-
-        if (mouseX >= panelX() + 25
-                && mouseX <= panelX() + PANEL_WIDTH - 25
-                && mouseY >= buttonY
-                && mouseY <= buttonY + 25) {
-            ClientConfig.save();
-            minecraft.setScreen(parent);
-            return true;
-        }
-
         return super.mouseClicked(click, doubleClick);
-    }
-
-    @Override
-    public void onClose() {
-        ClientConfig.save();
-        minecraft.setScreen(parent);
     }
 
     @Override

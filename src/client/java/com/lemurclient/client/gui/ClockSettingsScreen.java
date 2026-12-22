@@ -17,15 +17,18 @@ public class ClockSettingsScreen extends HudModuleSettingsScreen {
         this.clock = module;
     }
 
-    private int panelX() {
+    @Override
+    protected int panelX() {
         return (width - 600) / 2;
     }
 
-    private int panelY() {
+    @Override
+    protected int panelY() {
         return (height - 340) / 2;
     }
 
-    private int rightX() {
+    @Override
+    protected int rightX() {
         return panelX() + 326;
     }
 

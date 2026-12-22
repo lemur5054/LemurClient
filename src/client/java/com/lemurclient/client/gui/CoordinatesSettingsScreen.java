@@ -5,180 +5,133 @@ import com.lemurclient.client.config.ClientConfig;
 import com.lemurclient.client.module.impl.CoordinatesModule;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
-public class CoordinatesSettingsScreen extends Screen {
+public class CoordinatesSettingsScreen extends HudModuleSettingsScreen {
 
-    private final CoordinatesModule module;
-    private final Screen parent;
+    private final CoordinatesModule coordinates;
 
-    private static final int PANEL_WIDTH = 300;
-    private static final int PANEL_HEIGHT = 220;
-
-    public CoordinatesSettingsScreen(CoordinatesModule module, Screen parent) {
-        super(Component.literal("Coordinate Options"));
-        this.module = module;
-        this.parent = parent;
+    public CoordinatesSettingsScreen(CoordinatesModule module, net.minecraft.client.gui.screens.Screen parent) {
+        super(module, parent);
+        this.coordinates = module;
     }
 
-    private int panelX() {
-        return (width - PANEL_WIDTH) / 2;
+    @Override
+    protected int panelX() {
+        return (width - 600) / 2;
     }
 
-    private int panelY() {
-        return (height - PANEL_HEIGHT) / 2;
+    @Override
+    protected int panelY() {
+        return (height - 340) / 2;
     }
 
-    private void renderToggle(
+    @Override
+    protected int rightX() {
+        return panelX() + 326;
+    }
+
+    private int optionY(int index) {
+        return panelY() + 80 + index * 25;
+    }
+
+    private void drawOption(
             GuiGraphics graphics,
-            String name,
-            boolean enabled,
-            int color,
-            int y
+            String label,
+            String value,
+            int y,
+            int mouseX,
+            int mouseY,
+            int valueColor
     ) {
-        int x = panelX() + 30;
+        int x = rightX();
+        int buttonWidth = 250;
+        int buttonHeight = 22;
 
-        graphics.drawString(font, name, x, y + 8, 0xFFFFFFFF);
+        boolean hovered = mouseX >= x
+                && mouseX <= x + buttonWidth
+                && mouseY >= y
+                && mouseY <= y + buttonHeight;
 
-        graphics.fill(
-                x + 175,
-                y,
-                x + 240,
-                y + 27,
-                enabled ? 0xFF315D3B : 0xFF414141
-        );
+        int background = hovered ? 0xFF303A47 : 0xFF242A33;
+        int border = hovered ? 0xFF758397 : 0xFF414955;
 
-        graphics.renderOutline(
-                x + 175,
-                y,
-                65,
-                27,
-                color
-        );
+        graphics.fill(x, y, x + buttonWidth, y + buttonHeight, background);
+        graphics.renderOutline(x, y, buttonWidth, buttonHeight, border);
 
-        graphics.drawCenteredString(
+        graphics.drawString(font, label, x + 8, y + 7, 0xFFE5EAF0);
+        graphics.drawString(
                 font,
-                enabled ? "ON" : "OFF",
-                x + 207,
-                y + 9,
-                0xFFFFFFFF
+                value,
+                x + buttonWidth - font.width(value) - 8,
+                y + 7,
+                valueColor
         );
     }
 
     @Override
-    public void render(
-            GuiGraphics graphics,
-            int mouseX,
-            int mouseY,
-            float delta
-    ) {
-        graphics.fill(0, 0, width, height, 0x00000000);
-
-        int left = panelX();
-        int top = panelY();
-
-        graphics.fill(
-                left,
-                top,
-                left + PANEL_WIDTH,
-                top + PANEL_HEIGHT,
-                0xF0181818
-        );
-
-        graphics.renderOutline(
-                left,
-                top,
-                PANEL_WIDTH,
-                PANEL_HEIGHT,
-                0xFF414141
-        );
-
-        graphics.drawCenteredString(
-                font,
-                "Coordinate Options",
-                width / 2,
-                top + 18,
-                0xFFFFFFFF
-        );
-
-        renderToggle(graphics, "X Coordinate", module.isShowX(), 0xFFFF5555, top + 55);
-        renderToggle(graphics, "Y Coordinate", module.isShowY(), 0xFFFFFF55, top + 90);
-        renderToggle(graphics, "Z Coordinate", module.isShowZ(), 0xFF5599FF, top + 125);
-
-        int buttonY = top + PANEL_HEIGHT - 38;
-
-        graphics.fill(
-                left + 30,
-                buttonY,
-                left + PANEL_WIDTH - 30,
-                buttonY + 25,
-                0xFF414141
-        );
-
-        graphics.drawCenteredString(
-                font,
-                "BACK",
-                width / 2,
-                buttonY + 8,
-                0xFFFFFFFF
-        );
-
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.render(graphics, mouseX, mouseY, delta);
+
+        drawOption(
+                graphics,
+                "X COORDINATE",
+                coordinates.isShowX() ? "ON" : "OFF",
+                optionY(0),
+                mouseX,
+                mouseY,
+                coordinates.isShowX() ? 0xFFFF5555 : 0xFFAAAAAA
+        );
+
+        drawOption(
+                graphics,
+                "Y COORDINATE",
+                coordinates.isShowY() ? "ON" : "OFF",
+                optionY(1),
+                mouseX,
+                mouseY,
+                coordinates.isShowY() ? 0xFFFFFF55 : 0xFFAAAAAA
+        );
+
+        drawOption(
+                graphics,
+                "Z COORDINATE",
+                coordinates.isShowZ() ? "ON" : "OFF",
+                optionY(2),
+                mouseX,
+                mouseY,
+                coordinates.isShowZ() ? 0xFF5599FF : 0xFFAAAAAA
+        );
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
-        if (click.button() != 0) {
-            return super.mouseClicked(click, doubleClick);
-        }
+        if (click.button() == 0) {
+            double mouseX = click.x();
+            double mouseY = click.y();
 
-        double mouseX = click.x();
-        double mouseY = click.y();
+            int x = rightX();
+            int buttonWidth = 250;
 
-        int left = panelX();
-        int top = panelY();
+            for (int i = 0; i < 3; i++) {
+                int y = optionY(i);
 
-        int toggleX1 = left + 205;
-        int toggleX2 = left + 270;
+                if (mouseX >= x && mouseX <= x + buttonWidth
+                        && mouseY >= y && mouseY <= y + 22) {
 
-        if (mouseX >= toggleX1 && mouseX <= toggleX2) {
-            if (mouseY >= top + 55 && mouseY <= top + 82) {
-                module.setShowX(!module.isShowX());
-                ClientConfig.save();
-                return true;
+                    switch (i) {
+                        case 0 -> coordinates.setShowX(!coordinates.isShowX());
+                        case 1 -> coordinates.setShowY(!coordinates.isShowY());
+                        case 2 -> coordinates.setShowZ(!coordinates.isShowZ());
+                    }
+
+                    ClientConfig.save();
+                    return true;
+                }
             }
-
-            if (mouseY >= top + 90 && mouseY <= top + 117) {
-                module.setShowY(!module.isShowY());
-                ClientConfig.save();
-                return true;
-            }
-
-            if (mouseY >= top + 125 && mouseY <= top + 152) {
-                module.setShowZ(!module.isShowZ());
-                ClientConfig.save();
-                return true;
-            }
-        }
-
-        int buttonY = top + PANEL_HEIGHT - 38;
-
-        if (mouseX >= left + 30 && mouseX <= left + PANEL_WIDTH - 30
-                && mouseY >= buttonY && mouseY <= buttonY + 25) {
-            ClientConfig.save();
-            minecraft.setScreen(parent);
-            return true;
         }
 
         return super.mouseClicked(click, doubleClick);
-    }
-
-    @Override
-    public void onClose() {
-        ClientConfig.save();
-        minecraft.setScreen(parent);
     }
 
     @Override
