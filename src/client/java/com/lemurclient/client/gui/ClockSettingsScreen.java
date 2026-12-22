@@ -5,72 +5,71 @@ import com.lemurclient.client.config.ClientConfig;
 import com.lemurclient.client.module.impl.ClockModule;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-public class ClockSettingsScreen extends Screen {
+public class ClockSettingsScreen extends HudModuleSettingsScreen {
 
-    private static final int PANEL_WIDTH = 380;
-    private static final int PANEL_HEIGHT = 270;
+    private final ClockModule clock;
 
-    private final ClockModule module;
-    private final Screen parent;
-
-    public ClockSettingsScreen(ClockModule module, Screen parent) {
-        super(Component.literal("Clock Options"));
-        this.module = module;
-        this.parent = parent;
+    public ClockSettingsScreen(ClockModule module, net.minecraft.client.gui.screens.Screen parent) {
+        super(module, parent);
+        this.clock = module;
     }
 
     private int panelX() {
-        return (width - PANEL_WIDTH) / 2;
+        return (width - 600) / 2;
     }
 
     private int panelY() {
-        return (height - PANEL_HEIGHT) / 2;
+        return (height - 340) / 2;
     }
 
-    private int rowY(int index) {
-        return panelY() + 65 + index * 38;
+    private int rightX() {
+        return panelX() + 326;
     }
 
-    private void renderOption(
+    private int optionY(int index) {
+        return panelY() + 80 + index * 25;
+    }
+
+    private void drawOption(
             GuiGraphics graphics,
             String label,
-            boolean enabled,
-            int y
+            String value,
+            int y,
+            int mouseX,
+            int mouseY
     ) {
+        int x = rightX();
+        int buttonWidth = 250;
+        int buttonHeight = 22;
+
+        boolean hovered = mouseX >= x
+                && mouseX <= x + buttonWidth
+                && mouseY >= y
+                && mouseY <= y + buttonHeight;
+
+        int background = hovered ? 0xFF303A47 : 0xFF242A33;
+        int border = hovered ? 0xFF758397 : 0xFF414955;
+
+        graphics.fill(x, y, x + buttonWidth, y + buttonHeight, background);
+        graphics.renderOutline(x, y, buttonWidth, buttonHeight, border);
+
         graphics.drawString(
                 font,
                 label,
-                panelX() + 25,
-                y + 8,
-                0xFFFFFFFF
+                x + 8,
+                y + 7,
+                0xFFE5EAF0
         );
 
-        graphics.fill(
-                panelX() + PANEL_WIDTH - 100,
-                y,
-                panelX() + PANEL_WIDTH - 25,
-                y + 25,
-                enabled ? 0xFF315D3B : 0xFF414141
-        );
-
-        graphics.renderOutline(
-                panelX() + PANEL_WIDTH - 100,
-                y,
-                75,
-                25,
-                0xFF555555
-        );
-
-        graphics.drawCenteredString(
+        graphics.drawString(
                 font,
-                enabled ? "ON" : "OFF",
-                panelX() + PANEL_WIDTH - 62,
-                y + 8,
-                0xFFFFFFFF
+                value,
+                x + buttonWidth - font.width(value) - 8,
+                y + 7,
+                0xFF48D477
         );
     }
 
@@ -81,114 +80,66 @@ public class ClockSettingsScreen extends Screen {
             int mouseY,
             float delta
     ) {
-        graphics.fill(0, 0, width, height, 0x00000000);
-
-        int left = panelX();
-        int top = panelY();
-
-        graphics.fill(
-                left,
-                top,
-                left + PANEL_WIDTH,
-                top + PANEL_HEIGHT,
-                0xF0181818
-        );
-
-        graphics.renderOutline(
-                left,
-                top,
-                PANEL_WIDTH,
-                PANEL_HEIGHT,
-                0xFF414141
-        );
-
-        graphics.drawCenteredString(
-                font,
-                "CLOCK OPTIONS",
-                width / 2,
-                top + 20,
-                0xFFFFFFFF
-        );
-
-        renderOption(graphics, "Show IRL Time", module.isShowRealTime(), rowY(0));
-        renderOption(graphics, "Show Minecraft Time", module.isShowMinecraftTime(), rowY(1));
-        renderOption(graphics, "Show Villager Status", module.isShowVillagerStatus(), rowY(2));
-
-        int formatY = rowY(3);
-
-        graphics.drawString(
-                font,
-                "Time Format",
-                left + 25,
-                formatY + 8,
-                0xFFFFFFFF
-        );
-
-        graphics.fill(
-                left + PANEL_WIDTH - 125,
-                formatY,
-                left + PANEL_WIDTH - 25,
-                formatY + 25,
-                0xFF303F55
-        );
-
-        graphics.renderOutline(
-                left + PANEL_WIDTH - 125,
-                formatY,
-                100,
-                25,
-                0xFF555555
-        );
-
-        graphics.drawCenteredString(
-                font,
-                module.isUse24HourTime() ? "24 HOUR" : "12 HOUR",
-                left + PANEL_WIDTH - 75,
-                formatY + 8,
-                0xFFFFFFFF
-        );
-
-        int buttonY = top + PANEL_HEIGHT - 38;
-
-        graphics.fill(
-                left + 25,
-                buttonY,
-                left + PANEL_WIDTH - 25,
-                buttonY + 25,
-                0xFF414141
-        );
-
-        graphics.drawCenteredString(
-                font,
-                "BACK",
-                width / 2,
-                buttonY + 8,
-                0xFFFFFFFF
-        );
-
         super.render(graphics, mouseX, mouseY, delta);
+
+        drawOption(
+                graphics,
+                "IRL TIME",
+                clock.isShowRealTime() ? "ON" : "OFF",
+                optionY(0),
+                mouseX,
+                mouseY
+        );
+
+        drawOption(
+                graphics,
+                "MINECRAFT TIME",
+                clock.isShowMinecraftTime() ? "ON" : "OFF",
+                optionY(1),
+                mouseX,
+                mouseY
+        );
+
+        drawOption(
+                graphics,
+                "VILLAGER STATUS",
+                clock.isShowVillagerStatus() ? "ON" : "OFF",
+                optionY(2),
+                mouseX,
+                mouseY
+        );
+
+        drawOption(
+                graphics,
+                "TIME FORMAT",
+                clock.isUse24HourTime() ? "24 HOUR" : "12 HOUR",
+                optionY(3),
+                mouseX,
+                mouseY
+        );
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
-        if (click.button() != 0) {
-            return super.mouseClicked(click, doubleClick);
-        }
+        if (click.button() == 0) {
+            double mouseX = click.x();
+            double mouseY = click.y();
 
-        double mouseX = click.x();
-        double mouseY = click.y();
+            int x = rightX();
 
-        int buttonX = panelX() + PANEL_WIDTH - 100;
+            for (int i = 0; i < 4; i++) {
+                int y = optionY(i);
 
-        if (mouseX >= buttonX && mouseX <= buttonX + 75) {
-            for (int i = 0; i < 3; i++) {
-                int y = rowY(i);
+                if (mouseX >= x
+                        && mouseX <= x + 250
+                        && mouseY >= y
+                        && mouseY <= y + 22) {
 
-                if (mouseY >= y && mouseY <= y + 25) {
                     switch (i) {
-                        case 0 -> module.setShowRealTime(!module.isShowRealTime());
-                        case 1 -> module.setShowMinecraftTime(!module.isShowMinecraftTime());
-                        case 2 -> module.setShowVillagerStatus(!module.isShowVillagerStatus());
+                        case 0 -> clock.setShowRealTime(!clock.isShowRealTime());
+                        case 1 -> clock.setShowMinecraftTime(!clock.isShowMinecraftTime());
+                        case 2 -> clock.setShowVillagerStatus(!clock.isShowVillagerStatus());
+                        case 3 -> clock.setUse24HourTime(!clock.isUse24HourTime());
                     }
 
                     ClientConfig.save();
@@ -197,35 +148,7 @@ public class ClockSettingsScreen extends Screen {
             }
         }
 
-        int formatY = rowY(3);
-
-        if (mouseX >= panelX() + PANEL_WIDTH - 125
-                && mouseX <= panelX() + PANEL_WIDTH - 25
-                && mouseY >= formatY
-                && mouseY <= formatY + 25) {
-            module.setUse24HourTime(!module.isUse24HourTime());
-            ClientConfig.save();
-            return true;
-        }
-
-        int buttonY = panelY() + PANEL_HEIGHT - 38;
-
-        if (mouseX >= panelX() + 25
-                && mouseX <= panelX() + PANEL_WIDTH - 25
-                && mouseY >= buttonY
-                && mouseY <= buttonY + 25) {
-            ClientConfig.save();
-            minecraft.setScreen(parent);
-            return true;
-        }
-
         return super.mouseClicked(click, doubleClick);
-    }
-
-    @Override
-    public void onClose() {
-        ClientConfig.save();
-        minecraft.setScreen(parent);
     }
 
     @Override
