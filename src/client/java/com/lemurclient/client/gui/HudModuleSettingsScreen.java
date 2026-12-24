@@ -47,7 +47,9 @@ public class HudModuleSettingsScreen extends Screen {
             HudAnchor.TOP_CENTER,
             HudAnchor.TOP_RIGHT,
             HudAnchor.BOTTOM_LEFT,
-            HudAnchor.BOTTOM_RIGHT
+            HudAnchor.BOTTOM_RIGHT,
+            HudAnchor.HOTBAR_LEFT,
+            HudAnchor.HOTBAR_RIGHT
     };
 
     protected static final String[] POSITION_NAMES = {
@@ -55,7 +57,9 @@ public class HudModuleSettingsScreen extends Screen {
             "Top Center",
             "Top Right",
             "Bottom Left",
-            "Bottom Right"
+            "Bottom Right",
+            "Hotbar Left",
+            "Hotbar Right"
     };
 
     private static final int HUD_GAP = 5;
