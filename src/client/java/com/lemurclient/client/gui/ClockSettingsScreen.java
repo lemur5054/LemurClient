@@ -6,13 +6,15 @@ import com.lemurclient.client.module.impl.ClockModule;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
 public class ClockSettingsScreen extends HudModuleSettingsScreen {
 
     private final ClockModule clock;
 
-    public ClockSettingsScreen(ClockModule module, net.minecraft.client.gui.screens.Screen parent) {
+    public ClockSettingsScreen(
+            ClockModule module,
+            net.minecraft.client.gui.screens.Screen parent
+    ) {
         super(module, parent);
         this.clock = module;
     }
@@ -33,47 +35,15 @@ public class ClockSettingsScreen extends HudModuleSettingsScreen {
     }
 
     private int optionY(int index) {
-        return panelY() + 80 + index * 25;
+        return panelY() + 80 + index * 26;
     }
 
-    private void drawOption(
+    @Override
+    protected void renderModuleOptions(
             GuiGraphics graphics,
-            String label,
-            String value,
-            int y,
             int mouseX,
             int mouseY
     ) {
-        int x = rightX();
-        int buttonWidth = 250;
-        int buttonHeight = 22;
-
-        boolean hovered = mouseX >= x
-                && mouseX <= x + buttonWidth
-                && mouseY >= y
-                && mouseY <= y + buttonHeight;
-
-        int background = hovered ? 0xFF303A47 : 0xFF242A33;
-        int border = hovered ? 0xFF758397 : 0xFF414955;
-
-        graphics.fill(x, y, x + buttonWidth, y + buttonHeight, background);
-        graphics.renderOutline(x, y, buttonWidth, buttonHeight, border);
-
-        graphics.drawString(
-                font,
-                label,
-                x + 8,
-                y + 7,
-                0xFFE5EAF0
-        );
-
-        graphics.drawString(
-                font,
-                value,
-                x + buttonWidth - font.width(value) - 8,
-                y + 7,
-                0xFF48D477
-        );
     }
 
     @Override
@@ -85,59 +55,53 @@ public class ClockSettingsScreen extends HudModuleSettingsScreen {
     ) {
         super.render(graphics, mouseX, mouseY, delta);
 
-        drawOption(
-                graphics,
-                "IRL TIME",
-                clock.isShowRealTime() ? "ON" : "OFF",
-                optionY(0),
-                mouseX,
-                mouseY
+        SettingsOptionRenderer.renderBoolean(
+                graphics, font, "IRL TIME",
+                clock.isShowRealTime(),
+                rightX(), optionY(0), mouseX, mouseY
         );
 
-        drawOption(
-                graphics,
-                "MINECRAFT TIME",
-                clock.isShowMinecraftTime() ? "ON" : "OFF",
-                optionY(1),
-                mouseX,
-                mouseY
+        SettingsOptionRenderer.renderBoolean(
+                graphics, font, "MINECRAFT TIME",
+                clock.isShowMinecraftTime(),
+                rightX(), optionY(1), mouseX, mouseY
         );
 
-        drawOption(
-                graphics,
-                "VILLAGER STATUS",
-                clock.isShowVillagerStatus() ? "ON" : "OFF",
-                optionY(2),
-                mouseX,
-                mouseY
+        SettingsOptionRenderer.renderBoolean(
+                graphics, font, "VILLAGER STATUS",
+                clock.isShowVillagerStatus(),
+                rightX(), optionY(2), mouseX, mouseY
         );
 
-        drawOption(
+        SettingsOptionRenderer.render(
                 graphics,
+                font,
                 "TIME FORMAT",
                 clock.isUse24HourTime() ? "24 HOUR" : "12 HOUR",
+                rightX(),
                 optionY(3),
                 mouseX,
-                mouseY
+                mouseY,
+                0xFF48D477
         );
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
+    public boolean mouseClicked(
+            MouseButtonEvent click,
+            boolean doubleClick
+    ) {
         if (click.button() == 0) {
             double mouseX = click.x();
             double mouseY = click.y();
 
-            int x = rightX();
-
             for (int i = 0; i < 4; i++) {
-                int y = optionY(i);
-
-                if (mouseX >= x
-                        && mouseX <= x + 250
-                        && mouseY >= y
-                        && mouseY <= y + 22) {
-
+                if (SettingsOptionRenderer.isHovered(
+                        mouseX,
+                        mouseY,
+                        rightX(),
+                        optionY(i)
+                )) {
                     switch (i) {
                         case 0 -> clock.setShowRealTime(!clock.isShowRealTime());
                         case 1 -> clock.setShowMinecraftTime(!clock.isShowMinecraftTime());
