@@ -72,6 +72,8 @@ public class HudModuleSettingsScreen extends Screen {
     private final Map<String, Float> toggleProgress = new HashMap<>();
 
     protected boolean draggingScale;
+    protected int currentMouseX;
+    protected int currentMouseY;
 
     public HudModuleSettingsScreen(ClientModule module, Screen parent) {
         super(Component.literal(module.getName() + " Settings"));
@@ -393,7 +395,12 @@ public class HudModuleSettingsScreen extends Screen {
             return true;
         }
 
-        if (isInside(mouseX, mouseY, controlX(), displayModeY() + 3, 48, 18)) {
+        if (isInside(
+                mouseX, mouseY,
+                leftX(), displayModeY(),
+                SettingsOptionRenderer.WIDTH,
+                SettingsOptionRenderer.HEIGHT
+        )) {
             toggleDisplayMode();
             return true;
         }
@@ -404,7 +411,12 @@ public class HudModuleSettingsScreen extends Screen {
             return true;
         }
 
-        if (isInside(mouseX, mouseY, controlX(), backgroundY() + 3, 48, 18)) {
+        if (isInside(
+                mouseX, mouseY,
+                leftX(), backgroundY(),
+                SettingsOptionRenderer.WIDTH,
+                SettingsOptionRenderer.HEIGHT
+        )) {
             element.getConfig().setBackground(!element.getConfig().hasBackground());
             ClientConfig.save();
             return true;
@@ -598,8 +610,16 @@ public class HudModuleSettingsScreen extends Screen {
             boolean enabled,
             String animationKey
     ) {
-        graphics.drawString(font, label, leftX(), y + 8, 0xFFE5EAF0);
-        renderSwitch(graphics, controlX(), y + 3, enabled, animationKey);
+        SettingsOptionRenderer.renderBoolean(
+                graphics,
+                font,
+                label,
+                enabled,
+                leftX(),
+                y,
+                currentMouseX,
+                currentMouseY
+        );
     }
 
     protected void renderSlider(
@@ -610,11 +630,47 @@ public class HudModuleSettingsScreen extends Screen {
             int value,
             int maximum
     ) {
-        int knobX = x + Math.round((value / (float) maximum) * sliderWidth);
+        int safeMaximum = Math.max(1, maximum);
+        int safeValue = Math.max(0, Math.min(value, safeMaximum));
 
-        graphics.fill(x, y, x + sliderWidth, y + 5, 0xFF414955);
-        graphics.fill(x, y, knobX, y + 5, 0xFF279B55);
-        graphics.fill(knobX - 4, y - 4, knobX + 5, y + 9, 0xFFFFFFFF);
+        int trackStart = x + 5;
+        int trackEnd = x + sliderWidth - 5;
+        int trackWidth = trackEnd - trackStart;
+
+        int knobX = trackStart
+                + Math.round((safeValue / (float) safeMaximum) * trackWidth);
+
+        graphics.fill(
+                trackStart,
+                y,
+                trackEnd,
+                y + 6,
+                0xFF303A47
+        );
+
+        graphics.fill(
+                trackStart,
+                y,
+                knobX,
+                y + 6,
+                0xFF279B55
+        );
+
+        graphics.fill(
+                knobX - 5,
+                y - 4,
+                knobX + 5,
+                y + 10,
+                0xFF414955
+        );
+
+        graphics.fill(
+                knobX - 3,
+                y - 2,
+                knobX + 3,
+                y + 8,
+                0xFFFFFFFF
+        );
     }
 
     protected void renderPositionPresets(
@@ -819,6 +875,9 @@ public class HudModuleSettingsScreen extends Screen {
             int mouseX,
             int mouseY
     ) {
+        currentMouseX = mouseX;
+        currentMouseY = mouseY;
+
         if (element == null) {
             graphics.drawString(
                     font,

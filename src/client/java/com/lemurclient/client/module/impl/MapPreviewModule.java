@@ -10,7 +10,7 @@ public class MapPreviewModule extends ClientModule {
         super(
                 "Map Preview",
                 "Shows map artwork inside inventory slots",
-                ModuleCategory.VISUAL
+                ModuleCategory.OVERLAYS
         );
     }
 }

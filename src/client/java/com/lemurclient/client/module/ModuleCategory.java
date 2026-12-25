@@ -2,7 +2,7 @@ package com.lemurclient.client.module;
 
 public enum ModuleCategory {
     HUD("HUD"),
-    VISUAL("Visual"),
+    OVERLAYS("Overlays"),
     UTILITY("Utility"),
     PLAYER("Player");
 

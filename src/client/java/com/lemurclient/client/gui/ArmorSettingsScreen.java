@@ -128,6 +128,9 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
             int mouseX,
             int mouseY
     ) {
+        currentMouseX = mouseX;
+        currentMouseY = mouseY;
+
         if (element == null) {
             graphics.drawString(
                     font,
@@ -246,20 +249,15 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
                 isInside(mouseX, mouseY, rightX(), durabilityY, COLUMN_WIDTH, 24)
         );
 
-        graphics.drawString(
+        SettingsOptionRenderer.renderBoolean(
+                graphics,
                 font,
                 "LOW DURABILITY WARNING",
-                rightX(),
-                warningY + 5,
-                0xFFE5EAF0
-        );
-
-        renderSwitch(
-                graphics,
-                rightX() + COLUMN_WIDTH - 48,
-                warningY,
                 armor.isWarningEnabled(),
-                "armor_warning"
+                rightX(),
+                warningY,
+                mouseX,
+                mouseY
         );
 
         graphics.drawString(
@@ -321,10 +319,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
             if (isInside(
                     mouseX,
                     mouseY,
-                    controlX(),
-                    displayModeY() + 3,
-                    48,
-                    18
+                    leftX(),
+                    displayModeY(),
+                    SettingsOptionRenderer.WIDTH,
+                    SettingsOptionRenderer.HEIGHT
             )) {
                 toggleDisplayMode();
                 return true;
@@ -333,10 +331,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
             if (isInside(
                     mouseX,
                     mouseY,
-                    controlX(),
-                    panelY() + 180,
-                    48,
-                    18
+                    leftX(),
+                    panelY() + 177,
+                    SettingsOptionRenderer.WIDTH,
+                    SettingsOptionRenderer.HEIGHT
             )) {
                 armor.setReversed(!armor.isReversed());
                 ClientConfig.save();
@@ -346,10 +344,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
             if (isInside(
                     mouseX,
                     mouseY,
-                    controlX(),
-                    panelY() + 210,
-                    48,
-                    18
+                    leftX(),
+                    panelY() + 207,
+                    SettingsOptionRenderer.WIDTH,
+                    SettingsOptionRenderer.HEIGHT
             )) {
                 armor.setIconsShown(!armor.isIconsShown());
                 ClientConfig.save();
@@ -359,10 +357,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
             if (isInside(
                     mouseX,
                     mouseY,
-                    controlX(),
-                    panelY() + 240,
-                    48,
-                    18
+                    leftX(),
+                    panelY() + 237,
+                    SettingsOptionRenderer.WIDTH,
+                    SettingsOptionRenderer.HEIGHT
             )) {
                 armor.setPlayBreakSound(!armor.isPlayBreakSound());
                 ClientConfig.save();
@@ -402,10 +400,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
         if (isInside(
                 mouseX,
                 mouseY,
-                rightX() + COLUMN_WIDTH - 48,
+                rightX(),
                 warningY,
-                48,
-                18
+                SettingsOptionRenderer.WIDTH,
+                SettingsOptionRenderer.HEIGHT
         )) {
             armor.setWarningEnabled(!armor.isWarningEnabled());
             ClientConfig.save();

@@ -11,7 +11,10 @@ public class FpsSettingsScreen extends HudModuleSettingsScreen {
 
     private final FpsCounterModule fps;
 
-    public FpsSettingsScreen(FpsCounterModule module, net.minecraft.client.gui.screens.Screen parent) {
+    public FpsSettingsScreen(
+            FpsCounterModule module,
+            net.minecraft.client.gui.screens.Screen parent
+    ) {
         super(module, parent);
         this.fps = module;
     }
@@ -35,65 +38,50 @@ public class FpsSettingsScreen extends HudModuleSettingsScreen {
         return panelY() + 80 + index * 25;
     }
 
-    private void drawOption(
+    @Override
+    public void render(
             GuiGraphics graphics,
-            String label,
-            boolean enabled,
-            int y,
             int mouseX,
-            int mouseY
+            int mouseY,
+            float delta
     ) {
-        int x = rightX();
-        int buttonWidth = 250;
-        int buttonHeight = 22;
+        super.render(graphics, mouseX, mouseY, delta);
 
-        boolean hovered = mouseX >= x
-                && mouseX <= x + buttonWidth
-                && mouseY >= y
-                && mouseY <= y + buttonHeight;
+        SettingsOptionRenderer.renderBoolean(
+                graphics, font, "AVERAGE FPS",
+                fps.isShowAverageFps(),
+                rightX(), optionY(0), mouseX, mouseY
+        );
 
-        int background = hovered ? 0xFF303A47 : 0xFF242A33;
-        int border = hovered ? 0xFF758397 : 0xFF414955;
+        SettingsOptionRenderer.renderBoolean(
+                graphics, font, "1% LOW FPS",
+                fps.isShowOnePercentLow(),
+                rightX(), optionY(1), mouseX, mouseY
+        );
 
-        graphics.fill(x, y, x + buttonWidth, y + buttonHeight, background);
-        graphics.renderOutline(x, y, buttonWidth, buttonHeight, border);
-
-        graphics.drawString(font, label, x + 8, y + 7, 0xFFE5EAF0);
-
-        String value = enabled ? "ON" : "OFF";
-
-        graphics.drawString(
-                font,
-                value,
-                x + buttonWidth - font.width(value) - 8,
-                y + 7,
-                enabled ? 0xFF48D477 : 0xFFAAAAAA
+        SettingsOptionRenderer.renderBoolean(
+                graphics, font, "0.5% LOW FPS",
+                fps.isShowHalfPercentLow(),
+                rightX(), optionY(2), mouseX, mouseY
         );
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        super.render(graphics, mouseX, mouseY, delta);
-
-        drawOption(graphics, "AVERAGE FPS", fps.isShowAverageFps(), optionY(0), mouseX, mouseY);
-        drawOption(graphics, "1% LOW FPS", fps.isShowOnePercentLow(), optionY(1), mouseX, mouseY);
-        drawOption(graphics, "0.5% LOW FPS", fps.isShowHalfPercentLow(), optionY(2), mouseX, mouseY);
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
+    public boolean mouseClicked(
+            MouseButtonEvent click,
+            boolean doubleClick
+    ) {
         if (click.button() == 0) {
             double mouseX = click.x();
             double mouseY = click.y();
 
-            int x = rightX();
-
             for (int i = 0; i < 3; i++) {
-                int y = optionY(i);
-
-                if (mouseX >= x && mouseX <= x + 250
-                        && mouseY >= y && mouseY <= y + 22) {
-
+                if (SettingsOptionRenderer.isHovered(
+                        mouseX,
+                        mouseY,
+                        rightX(),
+                        optionY(i)
+                )) {
                     switch (i) {
                         case 0 -> fps.setShowAverageFps(!fps.isShowAverageFps());
                         case 1 -> fps.setShowOnePercentLow(!fps.isShowOnePercentLow());

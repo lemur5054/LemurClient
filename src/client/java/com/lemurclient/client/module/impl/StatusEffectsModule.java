@@ -1,4 +1,3 @@
-
 package com.lemurclient.client.module.impl;
 
 import com.lemurclient.client.module.ClientModule;
@@ -10,7 +9,7 @@ public class StatusEffectsModule extends ClientModule {
         super(
                 "Status Effects",
                 "Shows timers above vanilla effect icons",
-                ModuleCategory.HUD
+                ModuleCategory.OVERLAYS
         );
     }
 }

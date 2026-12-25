@@ -35,7 +35,7 @@ public class LemurClickGui extends Screen {
     private static final int SIDEBAR_WIDTH = 125;
 
     private static final String[] CATEGORIES = {
-            "All", "HUD", "Visual", "Utility", "Player"
+            "All", "HUD", "Overlays", "Utility", "Player"
     };
 
     private static boolean enabledModulesOnTop = false;
