@@ -10,8 +10,6 @@ import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
 import com.lemurclient.client.module.impl.SpeedModule;
-import com.lemurclient.client.module.impl.StatusEffectsModule;
-import com.lemurclient.client.module.impl.MapPreviewModule;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -125,6 +123,15 @@ public class LemurClickGui extends Screen {
         if (name.contains("shulker")) return Items.SHULKER_BOX;
 
         return Items.PAPER;
+    }
+
+    private boolean hasSettingsScreen(ClientModule module) {
+        return module instanceof ClockModule
+                || module instanceof CoordinatesModule
+                || module instanceof FpsCounterModule
+                || module instanceof ArmorHudModule
+                || module instanceof CompassModule
+                || module instanceof SpeedModule;
     }
 
     private float animate(
@@ -433,9 +440,16 @@ public class LemurClickGui extends Screen {
             graphics.pose().popMatrix();
 
             renderModuleName(graphics, module.getName(), x, y);
-
             renderModuleToggle(graphics, module, x, y, enabled);
-            renderSettingsButton(graphics, x, y, mouseX, mouseY);
+
+            renderSettingsButton(
+                    graphics,
+                    module,
+                    x,
+                    y,
+                    mouseX,
+                    mouseY
+            );
         }
 
         if (visibleModules.isEmpty()) {
@@ -564,6 +578,7 @@ public class LemurClickGui extends Screen {
 
     private void renderSettingsButton(
             GuiGraphics graphics,
+            ClientModule module,
             int x,
             int y,
             int mouseX,
@@ -572,16 +587,31 @@ public class LemurClickGui extends Screen {
         int buttonX = x + cardWidth - 28;
         int buttonY = y + 49;
 
-        boolean hovered = mouseX >= buttonX
+        boolean available = hasSettingsScreen(module);
+
+        boolean hovered = available
+                && mouseX >= buttonX
                 && mouseX <= buttonX + 21
                 && mouseY >= buttonY
                 && mouseY <= buttonY + 20;
 
         float hover = animate(
                 hoverProgress,
-                "settings_" + x + "_" + y,
+                "settings_" + module.getName(),
                 hovered ? 1.0f : 0.0f
         );
+
+        int borderColor = available
+                ? blend(0xFF46515F, 0xFF8290A3, hover)
+                : 0xFF303640;
+
+        int backgroundColor = available
+                ? blend(0xFF303844, 0xFF465365, hover)
+                : 0xFF20252C;
+
+        int iconColor = available
+                ? 0xFFE0E5EC
+                : 0xFF626B78;
 
         drawOutline(
                 graphics,
@@ -589,8 +619,8 @@ public class LemurClickGui extends Screen {
                 buttonY,
                 21,
                 20,
-                blend(0xFF46515F, 0xFF8290A3, hover),
-                blend(0xFF303844, 0xFF465365, hover)
+                borderColor,
+                backgroundColor
         );
 
         graphics.drawCenteredString(
@@ -598,7 +628,7 @@ public class LemurClickGui extends Screen {
                 "⚙",
                 buttonX + 10,
                 buttonY + 6,
-                0xFFE0E5EC
+                iconColor
         );
     }
 
@@ -737,15 +767,7 @@ public class LemurClickGui extends Screen {
             return new SpeedSettingsScreen(speed, this);
         }
 
-        if (module instanceof MapPreviewModule mapPreview) {
-            return new MapPreviewSettingsScreen(mapPreview, this);
-        }
-
-        if (module instanceof StatusEffectsModule statusEffects) {
-            return new StatusEffectsSettingsScreen(statusEffects, this);
-        }
-
-        return new ModuleSettingsScreen(module, this);
+        return null;
     }
 
     @Override
@@ -816,20 +838,29 @@ public class LemurClickGui extends Screen {
                 continue;
             }
 
-            int toggleX = x + 11;
-            int toggleY = y + 51;
+            int settingsX = x + cardWidth - 28;
+            int settingsY = y + 49;
 
-            if (mouseX >= toggleX
-                    && mouseX <= toggleX + 48
-                    && mouseY >= toggleY
-                    && mouseY <= toggleY + 18) {
+            if (mouseX >= settingsX
+                    && mouseX <= settingsX + 21
+                    && mouseY >= settingsY
+                    && mouseY <= settingsY + 20) {
 
-                module.toggle();
-                ClientConfig.save();
+                if (!hasSettingsScreen(module)) {
+                    return true;
+                }
+
+                Screen settingsScreen = createSettingsScreen(module);
+
+                if (settingsScreen != null) {
+                    minecraft.setScreen(settingsScreen);
+                }
+
                 return true;
             }
 
-            minecraft.setScreen(createSettingsScreen(module));
+            module.toggle();
+            ClientConfig.save();
             return true;
         }
 

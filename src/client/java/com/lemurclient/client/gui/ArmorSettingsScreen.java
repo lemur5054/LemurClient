@@ -12,6 +12,17 @@ import net.minecraft.client.input.MouseButtonEvent;
 
 public class ArmorSettingsScreen extends HudModuleSettingsScreen {
 
+    private static final int VERTICAL_MODE_Y = 80;
+    private static final int REVERSE_ORDER_Y = 112;
+    private static final int BREAK_SOUND_Y = 144;
+    private static final int WARNING_THRESHOLD_Y = 181;
+    private static final int WARNING_BOB_INTENSITY_Y = 211;
+
+    private static final int STYLE_Y = 55;
+    private static final int VISIBILITY_Y = 87;
+    private static final int DURABILITY_Y = 119;
+    private static final int WARNING_Y = 151;
+
     private boolean draggingWarningThreshold;
     private boolean draggingWarningBobIntensity;
 
@@ -20,6 +31,8 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
             Screen parent
     ) {
         super(module, parent);
+        module.setIconsShown(true);
+        ClientConfig.save();
     }
 
     private ArmorHudModule getArmorModule() {
@@ -47,17 +60,17 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
     }
 
     private int warningThresholdY() {
-        return panelY() + 130;
+        return panelY() + WARNING_THRESHOLD_Y;
     }
 
     private int warningBobIntensityY() {
-        return panelY() + 160;
+        return panelY() + WARNING_BOB_INTENSITY_Y;
     }
 
     private void updateWarningThreshold(double mouseX) {
         double progress = Math.max(0.0, Math.min(
                 1.0,
-                (mouseX - rightX()) / COLUMN_WIDTH
+                (mouseX - leftX()) / COLUMN_WIDTH
         ));
 
         getArmorModule().setWarningThreshold(
@@ -68,7 +81,7 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
     private void updateWarningBobIntensity(double mouseX) {
         double progress = Math.max(0.0, Math.min(
                 1.0,
-                (mouseX - rightX()) / COLUMN_WIDTH
+                (mouseX - leftX()) / COLUMN_WIDTH
         ));
 
         getArmorModule().setWarningBobIntensity(
@@ -108,6 +121,7 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
     @Override
     protected void resetModuleOptions() {
         getArmorModule().resetOptions();
+        getArmorModule().setIconsShown(true);
 
         if (element != null) {
             element.getConfig().setAnchor(HudAnchor.HOTBAR_LEFT);
@@ -120,6 +134,8 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
 
         draggingWarningThreshold = false;
         draggingWarningBobIntensity = false;
+
+        ClientConfig.save();
     }
 
     @Override
@@ -144,12 +160,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
 
         ArmorHudModule armor = getArmorModule();
 
-        renderSizeSlider(graphics);
-
         renderToggle(
                 graphics,
                 "Vertical Mode",
-                displayModeY(),
+                panelY() + VERTICAL_MODE_Y,
                 !element.getConfig().isSingleLine(),
                 "display_mode"
         );
@@ -157,28 +171,80 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
         renderToggle(
                 graphics,
                 "Reverse Order",
-                panelY() + 177,
+                panelY() + REVERSE_ORDER_Y,
                 armor.isReversed(),
                 "armor_reversed"
         );
 
         renderToggle(
                 graphics,
-                "Show Icons",
-                panelY() + 207,
-                armor.isIconsShown(),
-                "armor_icons"
-        );
-
-        renderToggle(
-                graphics,
                 "Break Sound",
-                panelY() + 237,
+                panelY() + BREAK_SOUND_Y,
                 armor.isPlayBreakSound(),
                 "armor_sound"
         );
 
+        renderWarningSliders(graphics, armor);
+
         renderPositionPresets(graphics, mouseX, mouseY);
+    }
+
+    private void renderWarningSliders(
+            GuiGraphics graphics,
+            ArmorHudModule armor
+    ) {
+        int thresholdY = warningThresholdY();
+        int bobY = warningBobIntensityY();
+
+        graphics.drawString(
+                font,
+                "WARNING THRESHOLD",
+                leftX(),
+                thresholdY - 13,
+                0xFF9DA7B5
+        );
+
+        graphics.drawString(
+                font,
+                armor.getWarningThreshold() + "%",
+                leftX() + COLUMN_WIDTH - 32,
+                thresholdY - 13,
+                0xFFE5EAF0
+        );
+
+        renderSlider(
+                graphics,
+                leftX(),
+                thresholdY,
+                COLUMN_WIDTH,
+                armor.getWarningThreshold() - 1,
+                99
+        );
+
+        graphics.drawString(
+                font,
+                "WARNING ANIMATION",
+                leftX(),
+                bobY - 13,
+                0xFF9DA7B5
+        );
+
+        graphics.drawString(
+                font,
+                String.valueOf(armor.getWarningBobIntensity()),
+                leftX() + COLUMN_WIDTH - 10,
+                bobY - 13,
+                0xFFE5EAF0
+        );
+
+        renderSlider(
+                graphics,
+                leftX(),
+                bobY,
+                COLUMN_WIDTH,
+                armor.getWarningBobIntensity(),
+                6
+        );
     }
 
     @Override
@@ -189,12 +255,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
     ) {
         ArmorHudModule armor = getArmorModule();
 
-        int styleY = panelY() + 10;
-        int visibilityY = panelY() + 38;
-        int durabilityY = panelY() + 66;
-        int warningY = panelY() + 98;
-        int thresholdY = warningThresholdY();
-        int bobY = warningBobIntensityY();
+        int styleY = panelY() + STYLE_Y;
+        int visibilityY = panelY() + VISIBILITY_Y;
+        int durabilityY = panelY() + DURABILITY_Y;
+        int warningY = panelY() + WARNING_Y;
 
         String styleName = switch (armor.getStyle()) {
             case HOTBAR -> "HOTBAR";
@@ -259,56 +323,6 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
                 mouseX,
                 mouseY
         );
-
-        graphics.drawString(
-                font,
-                "WARNING THRESHOLD",
-                rightX(),
-                thresholdY - 13,
-                0xFF9DA7B5
-        );
-
-        graphics.drawString(
-                font,
-                armor.getWarningThreshold() + "%",
-                rightX() + COLUMN_WIDTH - 32,
-                thresholdY - 13,
-                0xFFE5EAF0
-        );
-
-        renderSlider(
-                graphics,
-                rightX(),
-                thresholdY,
-                COLUMN_WIDTH,
-                armor.getWarningThreshold() - 1,
-                99
-        );
-
-        graphics.drawString(
-                font,
-                "WARNING ANIMATION",
-                rightX(),
-                bobY - 13,
-                0xFF9DA7B5
-        );
-
-        graphics.drawString(
-                font,
-                String.valueOf(armor.getWarningBobIntensity()),
-                rightX() + COLUMN_WIDTH - 10,
-                bobY - 13,
-                0xFFE5EAF0
-        );
-
-        renderSlider(
-                graphics,
-                rightX(),
-                bobY,
-                COLUMN_WIDTH,
-                armor.getWarningBobIntensity(),
-                6
-        );
     }
 
     @Override
@@ -320,7 +334,7 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
                     mouseX,
                     mouseY,
                     leftX(),
-                    displayModeY(),
+                    panelY() + VERTICAL_MODE_Y,
                     SettingsOptionRenderer.WIDTH,
                     SettingsOptionRenderer.HEIGHT
             )) {
@@ -332,7 +346,7 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
                     mouseX,
                     mouseY,
                     leftX(),
-                    panelY() + 177,
+                    panelY() + REVERSE_ORDER_Y,
                     SettingsOptionRenderer.WIDTH,
                     SettingsOptionRenderer.HEIGHT
             )) {
@@ -345,20 +359,7 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
                     mouseX,
                     mouseY,
                     leftX(),
-                    panelY() + 207,
-                    SettingsOptionRenderer.WIDTH,
-                    SettingsOptionRenderer.HEIGHT
-            )) {
-                armor.setIconsShown(!armor.isIconsShown());
-                ClientConfig.save();
-                return true;
-            }
-
-            if (isInside(
-                    mouseX,
-                    mouseY,
-                    leftX(),
-                    panelY() + 237,
+                    panelY() + BREAK_SOUND_Y,
                     SettingsOptionRenderer.WIDTH,
                     SettingsOptionRenderer.HEIGHT
             )) {
@@ -373,10 +374,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
 
     @Override
     protected boolean handleModuleSpecificClick(double mouseX, double mouseY) {
-        int styleY = panelY() + 10;
-        int visibilityY = panelY() + 38;
-        int durabilityY = panelY() + 66;
-        int warningY = panelY() + 98;
+        int styleY = panelY() + STYLE_Y;
+        int visibilityY = panelY() + VISIBILITY_Y;
+        int durabilityY = panelY() + DURABILITY_Y;
+        int warningY = panelY() + WARNING_Y;
         int thresholdY = warningThresholdY();
         int bobY = warningBobIntensityY();
 
@@ -413,7 +414,7 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
         if (isInside(
                 mouseX,
                 mouseY,
-                rightX(),
+                leftX(),
                 thresholdY - 6,
                 COLUMN_WIDTH,
                 16
@@ -427,7 +428,7 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
         if (isInside(
                 mouseX,
                 mouseY,
-                rightX(),
+                leftX(),
                 bobY - 6,
                 COLUMN_WIDTH,
                 16
