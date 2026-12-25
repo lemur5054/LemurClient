@@ -47,11 +47,11 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
     }
 
     private int warningThresholdY() {
-        return panelY() + 165;
+        return panelY() + 130;
     }
 
     private int warningBobIntensityY() {
-        return panelY() + 195;
+        return panelY() + 160;
     }
 
     private void updateWarningThreshold(double mouseX) {
@@ -189,10 +189,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
     ) {
         ArmorHudModule armor = getArmorModule();
 
-        int styleY = panelY() + 45;
-        int visibilityY = panelY() + 73;
-        int durabilityY = panelY() + 101;
-        int warningY = panelY() + 133;
+        int styleY = panelY() + 10;
+        int visibilityY = panelY() + 38;
+        int durabilityY = panelY() + 66;
+        int warningY = panelY() + 98;
         int thresholdY = warningThresholdY();
         int bobY = warningBobIntensityY();
 
@@ -373,10 +373,10 @@ public class ArmorSettingsScreen extends HudModuleSettingsScreen {
 
     @Override
     protected boolean handleModuleSpecificClick(double mouseX, double mouseY) {
-        int styleY = panelY() + 45;
-        int visibilityY = panelY() + 73;
-        int durabilityY = panelY() + 101;
-        int warningY = panelY() + 133;
+        int styleY = panelY() + 10;
+        int visibilityY = panelY() + 38;
+        int durabilityY = panelY() + 66;
+        int warningY = panelY() + 98;
         int thresholdY = warningThresholdY();
         int bobY = warningBobIntensityY();
 

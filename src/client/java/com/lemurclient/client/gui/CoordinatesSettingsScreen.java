@@ -35,7 +35,7 @@ public class CoordinatesSettingsScreen extends HudModuleSettingsScreen {
     }
 
     private int optionY(int index) {
-        return panelY() + 80 + index * 26;
+        return panelY() + 45 + index * 26;
     }
 
     @Override

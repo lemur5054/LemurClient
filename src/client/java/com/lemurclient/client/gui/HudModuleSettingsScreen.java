@@ -132,7 +132,7 @@ public class HudModuleSettingsScreen extends Screen {
     }
 
     protected int optionsY() {
-        return panelY() + 80;
+        return panelY() + 45;
     }
 
     protected int displayModeY() {
@@ -390,7 +390,17 @@ public class HudModuleSettingsScreen extends Screen {
             return false;
         }
 
-        if (isInside(mouseX, mouseY, rightX(), configureY(), COLUMN_WIDTH, 27)) {
+        int configureX = panelX() + PANEL_WIDTH - 126;
+        int configureButtonY = panelY() + 9;
+
+        if (isInside(
+                mouseX,
+                mouseY,
+                configureX,
+                configureButtonY,
+                116,
+                22
+        )) {
             minecraft.setScreen(new HudEditorScreen());
             return true;
         }
@@ -814,22 +824,22 @@ public class HudModuleSettingsScreen extends Screen {
             int mouseX,
             int mouseY
     ) {
-        boolean hovered = isInside(
-                mouseX,
-                mouseY,
-                rightX(),
-                configureY(),
-                COLUMN_WIDTH,
-                27
-        );
+        if (element == null) {
+            return;
+        }
+
+        int x = panelX() + PANEL_WIDTH - 126;
+        int y = panelY() + 9;
+
+        boolean hovered = isInside(mouseX, mouseY, x, y, 116, 22);
 
         drawButton(
                 graphics,
                 "EDIT HUD LAYOUT",
-                rightX(),
-                configureY(),
-                COLUMN_WIDTH,
-                27,
+                x,
+                y,
+                116,
+                22,
                 false,
                 hovered
         );
@@ -908,10 +918,13 @@ public class HudModuleSettingsScreen extends Screen {
         );
 
         renderPositionPresets(graphics, mouseX, mouseY);
-        renderConfigureButton(graphics, mouseX, mouseY);
     }
 
-    protected void renderHeader(GuiGraphics graphics) {
+    protected void renderHeader(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY
+    ) {
         int x = panelX();
         int y = panelY();
 
@@ -930,6 +943,8 @@ public class HudModuleSettingsScreen extends Screen {
 
         graphics.drawCenteredString(font, module.getName(), titleCenter, y + 12, 0xFFF5F7FA);
         graphics.drawCenteredString(font, "MODULE SETTINGS", titleCenter, y + 24, 0xFF929DAA);
+
+        renderConfigureButton(graphics, mouseX, mouseY);
     }
 
     protected void renderFooter(
@@ -1025,7 +1040,7 @@ public class HudModuleSettingsScreen extends Screen {
                 PANEL_COLORS[0]
         );
 
-        renderHeader(graphics);
+        renderHeader(graphics, mouseX, mouseY);
         renderModuleToggle(graphics, mouseX, mouseY);
         renderHudControls(graphics, mouseX, mouseY);
         renderModuleOptions(graphics, mouseX, mouseY);
@@ -1046,6 +1061,21 @@ public class HudModuleSettingsScreen extends Screen {
 
         int top = panelY();
         int buttonY = top + PANEL_HEIGHT - 38;
+
+        int configureX = panelX() + PANEL_WIDTH - 126;
+        int configureButtonY = panelY() + 9;
+
+        if (element != null && isInside(
+                mouseX,
+                mouseY,
+                configureX,
+                configureButtonY,
+                116,
+                22
+        )) {
+            minecraft.setScreen(new HudEditorScreen());
+            return true;
+        }
 
         if (isInside(mouseX, mouseY, leftX(), top + 43, COLUMN_WIDTH, 31)) {
             module.toggle();

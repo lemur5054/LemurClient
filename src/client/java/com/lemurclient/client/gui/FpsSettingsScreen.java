@@ -34,8 +34,16 @@ public class FpsSettingsScreen extends HudModuleSettingsScreen {
         return panelX() + 326;
     }
 
+    @Override
+    protected void renderModuleOptions(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY
+    ) {
+    }
+
     private int optionY(int index) {
-        return panelY() + 80 + index * 25;
+        return panelY() + 45 + index * 25;
     }
 
     @Override
