@@ -1,0 +1,19 @@
+
+{
+	"required": true,
+	"package": "com.lemurclient.client.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"StatusEffectsHudMixin",
+		"MapPreviewSlotMixin",
+		"MapDataReceivedMixin",
+		"LevelSwapMixin",
+		"InventoryMenuAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
