@@ -1,4 +1,3 @@
-
 package com.lemurclient.client.module;
 
 public class ClientModule {
@@ -8,6 +7,7 @@ public class ClientModule {
     private final ModuleCategory category;
 
     private boolean enabled = false;
+    private boolean toggleable = true;
 
     public ClientModule(
             String name,
@@ -35,7 +35,23 @@ public class ClientModule {
         return enabled;
     }
 
+    public boolean isToggleable() {
+        return toggleable;
+    }
+
+    protected void setToggleable(boolean toggleable) {
+        this.toggleable = toggleable;
+
+        if (!toggleable) {
+            setEnabled(false);
+        }
+    }
+
     public void setEnabled(boolean enabled) {
+        if (!toggleable && enabled) {
+            return;
+        }
+
         if (this.enabled == enabled) {
             return;
         }
@@ -50,20 +66,16 @@ public class ClientModule {
     }
 
     public void toggle() {
+        if (!toggleable) {
+            return;
+        }
+
         setEnabled(!enabled);
     }
 
-    /**
-     * Called when this module is enabled.
-     * Override this in individual modules.
-     */
     protected void onEnable() {
     }
 
-    /**
-     * Called when this module is disabled.
-     * Override this in individual modules.
-     */
     protected void onDisable() {
     }
 }

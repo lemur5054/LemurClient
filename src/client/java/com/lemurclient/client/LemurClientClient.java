@@ -7,6 +7,8 @@ import com.lemurclient.client.gui.LemurClickGui;
 import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.map.MapDataCache;
 import com.lemurclient.client.module.ModuleManager;
+import com.lemurclient.client.module.impl.PingModule;
+import com.lemurclient.client.network.ServerPingService;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -54,17 +56,25 @@ public class LemurClientClient implements ClientModInitializer {
 		ClientConfig.load();
 
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+			ServerPingService.stop();
 			MapDataCache.flush(client.level);
 			ClientConfig.save();
 		});
 
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
-				MapDataCache.beginSession(client)
-		);
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			MapDataCache.beginSession(client);
 
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
-				MapDataCache.endSession(client.level)
-		);
+			PingModule ping = ModuleManager.getPingModule();
+
+			if (ping != null && ping.isEnabled()) {
+				ping.startForCurrentServer();
+			}
+		});
+
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			ServerPingService.stop();
+			MapDataCache.endSession(client.level);
+		});
 
 		openMenuKey = KeyBindingHelper.registerKeyBinding(
 				new KeyMapping(

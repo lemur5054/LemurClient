@@ -116,6 +116,7 @@ public class LemurClickGui extends Screen {
         if (name.contains("compass")) return Items.COMPASS;
         if (name.contains("coordinates")) return Items.MAP;
         if (name.contains("fps")) return Items.REDSTONE;
+        if (name.contains("ping")) return Items.REPEATER;
         if (name.contains("speed")) return Items.LEATHER_BOOTS;
         if (name.contains("status effects")) return Items.POTION;
         if (name.contains("armor")) return Items.IRON_CHESTPLATE;
@@ -373,6 +374,8 @@ public class LemurClickGui extends Screen {
         for (int position = 0; position < visibleModules.size(); position++) {
             ClientModule module = visibleModules.get(position);
 
+            boolean locked = !module.isToggleable();
+
             int x = cardX(position);
             int y = cardY(position);
 
@@ -386,7 +389,7 @@ public class LemurClickGui extends Screen {
             float hover = animate(
                     hoverProgress,
                     "card_" + key,
-                    hovered ? 1.0f : 0.0f
+                    hovered && !locked ? 1.0f : 0.0f
             );
 
             float enabled = animate(
@@ -419,6 +422,11 @@ public class LemurClickGui extends Screen {
                     hover * 0.55f
             );
 
+            if (locked) {
+                background = 0xFF202329;
+                outline = 0xFF41464F;
+            }
+
             drawOutline(
                     graphics,
                     x,
@@ -439,7 +447,7 @@ public class LemurClickGui extends Screen {
             );
             graphics.pose().popMatrix();
 
-            renderModuleName(graphics, module.getName(), x, y);
+            renderModuleName(graphics, module, x, y);
             renderModuleToggle(graphics, module, x, y, enabled);
 
             renderSettingsButton(
@@ -467,12 +475,16 @@ public class LemurClickGui extends Screen {
 
     private void renderModuleName(
             GuiGraphics graphics,
-            String name,
+            ClientModule module,
             int x,
             int y
     ) {
+        String name = module.getName();
         int textX = x + 44;
         int availableWidth = cardWidth - 52;
+        int textColor = module.isToggleable()
+                ? 0xFFF5F7FA
+                : 0xFF858B95;
 
         String firstLine = name;
         String secondLine = null;
@@ -510,7 +522,7 @@ public class LemurClickGui extends Screen {
                     firstLine,
                     textX,
                     y + 17,
-                    0xFFF5F7FA
+                    textColor
             );
         } else {
             graphics.drawString(
@@ -518,7 +530,7 @@ public class LemurClickGui extends Screen {
                     firstLine,
                     textX,
                     y + 10,
-                    0xFFF5F7FA
+                    textColor
             );
 
             graphics.drawString(
@@ -526,7 +538,7 @@ public class LemurClickGui extends Screen {
                     secondLine,
                     textX,
                     y + 22,
-                    0xFFF5F7FA
+                    textColor
             );
         }
     }
@@ -540,6 +552,36 @@ public class LemurClickGui extends Screen {
     ) {
         int toggleX = x + 11;
         int toggleY = y + 51;
+
+        if (!module.isToggleable()) {
+            drawRect(
+                    graphics,
+                    toggleX,
+                    toggleY,
+                    48,
+                    18,
+                    0xFF343941
+            );
+
+            drawRect(
+                    graphics,
+                    toggleX + 18,
+                    toggleY + 3,
+                    12,
+                    12,
+                    0xFF858B95
+            );
+
+            graphics.drawString(
+                    font,
+                    "LOCK",
+                    toggleX + 53,
+                    toggleY + 5,
+                    0xFF858B95
+            );
+
+            return;
+        }
 
         int trackColor = blend(
                 0xFF414956,
@@ -836,6 +878,10 @@ public class LemurClickGui extends Screen {
             if (mouseX < x || mouseX > x + cardWidth
                     || mouseY < y || mouseY > y + cardHeight) {
                 continue;
+            }
+
+            if (!module.isToggleable()) {
+                return true;
             }
 
             int settingsX = x + cardWidth - 28;

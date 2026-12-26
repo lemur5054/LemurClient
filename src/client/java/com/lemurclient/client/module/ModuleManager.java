@@ -13,9 +13,10 @@ import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
+import com.lemurclient.client.module.impl.MapPreviewModule;
+import com.lemurclient.client.module.impl.PingModule;
 import com.lemurclient.client.module.impl.SpeedModule;
 import com.lemurclient.client.module.impl.StatusEffectsModule;
-import com.lemurclient.client.module.impl.MapPreviewModule;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,6 +27,7 @@ public final class ModuleManager {
     private static final List<ClientModule> MODULES = new ArrayList<>();
 
     private static boolean initialized = false;
+    private static PingModule pingModule;
 
     private ModuleManager() {
     }
@@ -54,6 +56,9 @@ public final class ModuleManager {
         register(fpsCounter);
         HudManager.register(new FpsCounterHudElement(fpsCounter));
 
+        pingModule = new PingModule();
+        register(pingModule);
+
         SpeedModule speed = new SpeedModule();
         register(speed);
         HudManager.register(new SpeedHudElement(speed));
@@ -66,6 +71,10 @@ public final class ModuleManager {
         HudManager.register(new ArmorHudElement(armorHud));
 
         initialized = true;
+    }
+
+    public static PingModule getPingModule() {
+        return pingModule;
     }
 
     public static void register(ClientModule module) {
