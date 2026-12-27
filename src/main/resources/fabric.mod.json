@@ -1,17 +1,17 @@
+
 {
 	"schemaVersion": 1,
 	"id": "lemurclient",
 	"version": "${version}",
 	"name": "Lemur Client",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"description": "A lightweight collection of useful Minecraft client modules and HUD features.",
 	"authors": [
-		"Me!"
+		"thelemur55"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"sources": "https://github.com/lemur5054/LemurClient"
 	},
-	"license": "CC0-1.0",
+	"license": "MIT",
 	"icon": "assets/lemurclient/icon.png",
 	"environment": "*",
 	"entrypoints": {
@@ -20,6 +20,9 @@
 		],
 		"client": [
 			"com.lemurclient.client.LemurClientClient"
+		],
+		"modmenu": [
+			"com.lemurclient.client.ModMenuIntegration"
 		]
 	},
 	"mixins": [

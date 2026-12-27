@@ -9,6 +9,7 @@ import com.lemurclient.client.hud.elements.CoordinatesHudElement;
 import com.lemurclient.client.hud.elements.FpsCounterHudElement;
 import com.lemurclient.client.hud.elements.SpeedHudElement;
 import com.lemurclient.client.module.impl.ArmorHudModule;
+import com.lemurclient.client.module.impl.AutoReconnectModule;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
@@ -17,6 +18,7 @@ import com.lemurclient.client.module.impl.MapPreviewModule;
 import com.lemurclient.client.module.impl.PingModule;
 import com.lemurclient.client.module.impl.SpeedModule;
 import com.lemurclient.client.module.impl.StatusEffectsModule;
+import com.lemurclient.client.module.impl.ZoomModule;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,8 +39,7 @@ public final class ModuleManager {
             return;
         }
 
-        MapPreviewModule mapPreview = new MapPreviewModule();
-        register(mapPreview);
+        register(new MapPreviewModule());
 
         ClockModule clock = new ClockModule();
         register(clock);
@@ -63,8 +64,9 @@ public final class ModuleManager {
         register(speed);
         HudManager.register(new SpeedHudElement(speed));
 
-        StatusEffectsModule statusEffects = new StatusEffectsModule();
-        register(statusEffects);
+        register(new StatusEffectsModule());
+        register(new ZoomModule());
+        register(new AutoReconnectModule());
 
         ArmorHudModule armorHud = new ArmorHudModule();
         register(armorHud);

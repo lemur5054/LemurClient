@@ -7,19 +7,27 @@ import com.lemurclient.client.hud.HudElement;
 import com.lemurclient.client.hud.HudElementConfig;
 import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.module.ClientModule;
+import com.lemurclient.client.module.impl.AutoReconnectModule;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
 import com.lemurclient.client.module.impl.StatusEffectsModule;
+import com.lemurclient.client.module.impl.ZoomModule;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -65,6 +73,11 @@ public class HudModuleSettingsScreen extends Screen {
     private static final int HUD_GAP = 5;
     private static final int PRESET_OFFSET = 8;
 
+    private static final float MIN_ZOOM = 1.0F;
+    private static final float MAX_ZOOM = 20.0F;
+    private static final float MIN_ZOOM_SPEED = 0.1F;
+    private static final float MAX_ZOOM_SPEED = 2.0F;
+
     protected final ClientModule module;
     protected final Screen parent;
     protected final HudElement element;
@@ -74,6 +87,11 @@ public class HudModuleSettingsScreen extends Screen {
     protected boolean draggingScale;
     protected int currentMouseX;
     protected int currentMouseY;
+
+    private boolean draggingInitialZoom;
+    private boolean draggingZoomSpeed;
+    private boolean draggingReconnectDelay;
+    private boolean waitingForZoomKey;
 
     public HudModuleSettingsScreen(ClientModule module, Screen parent) {
         super(Component.literal(module.getName() + " Settings"));
@@ -195,6 +213,7 @@ public class HudModuleSettingsScreen extends Screen {
         if (name.contains("armor")) return Items.IRON_CHESTPLATE;
         if (name.contains("map preview")) return Items.FILLED_MAP;
         if (name.contains("shulker")) return Items.SHULKER_BOX;
+        if (name.contains("zoom")) return Items.SPYGLASS;
 
         return Items.PAPER;
     }
@@ -348,6 +367,41 @@ public class HudModuleSettingsScreen extends Screen {
         element.getConfig().setScale((float) (0.5 + progress * 2.5));
     }
 
+    private float getSliderProgress(double mouseX) {
+        return (float) Math.max(0.0, Math.min(
+                1.0,
+                (mouseX - leftX()) / sliderWidth()
+        ));
+    }
+
+    private void updateInitialZoom(double mouseX) {
+        if (!(module instanceof ZoomModule)) return;
+
+        float progress = getSliderProgress(mouseX);
+        float value = MIN_ZOOM + progress * (MAX_ZOOM - MIN_ZOOM);
+
+        ZoomModule.setInitialZoom(Math.round(value * 10.0F) / 10.0F);
+    }
+
+    private void updateZoomSpeed(double mouseX) {
+        if (!(module instanceof ZoomModule)) return;
+
+        float progress = getSliderProgress(mouseX);
+        float value = MIN_ZOOM_SPEED
+                + progress * (MAX_ZOOM_SPEED - MIN_ZOOM_SPEED);
+
+        ZoomModule.setZoomSpeed(Math.round(value * 10.0F) / 10.0F);
+    }
+
+    private void updateReconnectDelay(double mouseX) {
+        if (!(module instanceof AutoReconnectModule)) return;
+
+        float progress = getSliderProgress(mouseX);
+        int seconds = Math.round(1.0F + progress * 59.0F);
+
+        AutoReconnectModule.setReconnectDelaySeconds(seconds);
+    }
+
     protected void resetModuleOptions() {
     }
 
@@ -379,6 +433,12 @@ public class HudModuleSettingsScreen extends Screen {
         if (module instanceof FpsCounterModule fps
                 && isInside(mouseX, mouseY, rightX(), optionsY(), COLUMN_WIDTH, 27)) {
             minecraft.setScreen(new FpsSettingsScreen(fps, this));
+            return true;
+        }
+
+        if (module instanceof ZoomModule
+                && isInside(mouseX, mouseY, rightX(), optionsY(), COLUMN_WIDTH, 30)) {
+            waitingForZoomKey = true;
             return true;
         }
 
@@ -507,10 +567,22 @@ public class HudModuleSettingsScreen extends Screen {
             fps.resetOptions();
         }
 
+        if (module instanceof ZoomModule) {
+            ZoomModule.resetOptions();
+            waitingForZoomKey = false;
+        }
+
+        if (module instanceof AutoReconnectModule) {
+            AutoReconnectModule.resetOptions();
+        }
+
         resetModuleOptions();
 
         ClientConfig.save();
         draggingScale = false;
+        draggingInitialZoom = false;
+        draggingZoomSpeed = false;
+        draggingReconnectDelay = false;
     }
 
     protected void toggleDisplayMode() {
@@ -650,37 +722,261 @@ public class HudModuleSettingsScreen extends Screen {
         int knobX = trackStart
                 + Math.round((safeValue / (float) safeMaximum) * trackWidth);
 
-        graphics.fill(
-                trackStart,
+        graphics.fill(trackStart, y, trackEnd, y + 6, 0xFF303A47);
+        graphics.fill(trackStart, y, knobX, y + 6, 0xFF279B55);
+        graphics.fill(knobX - 5, y - 4, knobX + 5, y + 10, 0xFF414955);
+        graphics.fill(knobX - 3, y - 2, knobX + 3, y + 8, 0xFFFFFFFF);
+    }
+
+    private void renderZoomSlider(
+            GuiGraphics graphics,
+            String label,
+            String value,
+            int y,
+            float progress
+    ) {
+        graphics.drawString(font, label, leftX(), y - 22, 0xFF9DA7B5);
+
+        graphics.drawString(
+                font,
+                value,
+                leftX() + sliderWidth() - font.width(value),
+                y - 22,
+                0xFFE5EAF0
+        );
+
+        renderSlider(
+                graphics,
+                leftX(),
                 y,
-                trackEnd,
-                y + 6,
-                0xFF303A47
+                sliderWidth(),
+                Math.round(progress * 100),
+                100
+        );
+    }
+
+    private void renderZoomSettings(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (!(module instanceof ZoomModule)) return;
+
+        float initialProgress =
+                (ZoomModule.getInitialZoom() - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM);
+
+        float speedProgress =
+                (ZoomModule.getZoomSpeed() - MIN_ZOOM_SPEED)
+                        / (MAX_ZOOM_SPEED - MIN_ZOOM_SPEED);
+
+        renderZoomSlider(
+                graphics,
+                "INITIAL ZOOM",
+                String.format(Locale.ROOT, "%.1fx", ZoomModule.getInitialZoom()),
+                panelY() + 119,
+                initialProgress
         );
 
-        graphics.fill(
-                trackStart,
-                y,
-                knobX,
-                y + 6,
-                0xFF279B55
+        renderZoomSlider(
+                graphics,
+                "ZOOM SPEED",
+                String.format(Locale.ROOT, "%.1f", ZoomModule.getZoomSpeed()),
+                panelY() + 184,
+                speedProgress
         );
 
-        graphics.fill(
-                knobX - 5,
-                y - 4,
-                knobX + 5,
-                y + 10,
-                0xFF414955
+        graphics.drawString(
+                font,
+                "CAMERA SMOOTHING",
+                leftX(),
+                panelY() + 231,
+                0xFF9DA7B5
         );
 
-        graphics.fill(
-                knobX - 3,
-                y - 2,
-                knobX + 3,
-                y + 8,
-                0xFFFFFFFF
+        renderSwitch(
+                graphics,
+                controlX(),
+                panelY() + 226,
+                ZoomModule.isCameraSmoothing(),
+                "zoom_smoothing"
         );
+
+        graphics.drawString(
+                font,
+                "Scroll while zooming to adjust",
+                leftX(),
+                panelY() + 265,
+                0xFF929DAA
+        );
+
+        boolean hovered = isInside(
+                mouseX,
+                mouseY,
+                rightX(),
+                optionsY(),
+                COLUMN_WIDTH,
+                30
+        );
+
+        String keyName = waitingForZoomKey
+                ? "PRESS A KEY..."
+                : getZoomKeyName();
+
+        drawButton(
+                graphics,
+                "ZOOM KEY: " + keyName,
+                rightX(),
+                optionsY(),
+                COLUMN_WIDTH,
+                30,
+                waitingForZoomKey,
+                hovered
+        );
+
+        graphics.drawString(
+                font,
+                "Also available in Controls",
+                rightX(),
+                optionsY() + 39,
+                0xFF929DAA
+        );
+
+        graphics.drawString(
+                font,
+                "Press ESC while rebinding to unbind",
+                rightX(),
+                optionsY() + 53,
+                0xFF929DAA
+        );
+    }
+
+    private void renderReconnectSettings(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY
+    ) {
+        if (!(module instanceof AutoReconnectModule)) return;
+
+        int seconds = AutoReconnectModule.getReconnectDelaySeconds();
+        String delayText = seconds + (seconds == 1 ? " second" : " seconds");
+
+        graphics.drawString(
+                font,
+                "RECONNECT DELAY",
+                leftX(),
+                panelY() + 97,
+                0xFF9DA7B5
+        );
+
+        graphics.drawString(
+                font,
+                delayText,
+                leftX() + sliderWidth() - font.width(delayText),
+                panelY() + 97,
+                0xFFE5EAF0
+        );
+
+        renderSlider(
+                graphics,
+                leftX(),
+                panelY() + 127,
+                sliderWidth(),
+                seconds - 1,
+                59
+        );
+
+        graphics.drawString(
+                font,
+                "Minimum: 1 second",
+                leftX(),
+                panelY() + 148,
+                0xFF929DAA
+        );
+
+        graphics.drawString(
+                font,
+                "Maximum: 60 seconds",
+                leftX(),
+                panelY() + 160,
+                0xFF929DAA
+        );
+
+        graphics.drawString(
+                font,
+                "Reconnects to your previous server",
+                rightX(),
+                optionsY(),
+                0xFF929DAA
+        );
+
+        graphics.drawString(
+                font,
+                "when a disconnect occurs.",
+                rightX(),
+                optionsY() + 13,
+                0xFF929DAA
+        );
+
+        graphics.drawString(
+                font,
+                "Requires Auto Reconnect to be ON.",
+                rightX(),
+                optionsY() + 39,
+                0xFF929DAA
+        );
+    }
+
+    private String getZoomKeyName() {
+        KeyMapping key = ZoomModule.getZoomKey();
+
+        if (key == null || key.isUnbound()) {
+            return "UNBOUND";
+        }
+
+        return key.getTranslatedKeyMessage().getString();
+    }
+
+    private boolean handleZoomClick(double mouseX, double mouseY) {
+        if (!(module instanceof ZoomModule)) return false;
+
+        int initialY = panelY() + 119;
+        int speedY = panelY() + 184;
+        int smoothingY = panelY() + 226;
+
+        if (isInside(mouseX, mouseY, leftX(), initialY - 8, sliderWidth(), 21)) {
+            draggingInitialZoom = true;
+            updateInitialZoom(mouseX);
+            return true;
+        }
+
+        if (isInside(mouseX, mouseY, leftX(), speedY - 8, sliderWidth(), 21)) {
+            draggingZoomSpeed = true;
+            updateZoomSpeed(mouseX);
+            return true;
+        }
+
+        if (isInside(mouseX, mouseY, leftX(), smoothingY, 250, 24)) {
+            ZoomModule.setCameraSmoothing(!ZoomModule.isCameraSmoothing());
+            ClientConfig.save();
+            return true;
+        }
+
+        return false;
+    }
+
+    private boolean handleReconnectClick(double mouseX, double mouseY) {
+        if (!(module instanceof AutoReconnectModule)) return false;
+
+        if (isInside(
+                mouseX,
+                mouseY,
+                leftX(),
+                panelY() + 119,
+                sliderWidth(),
+                21
+        )) {
+            draggingReconnectDelay = true;
+            updateReconnectDelay(mouseX);
+            return true;
+        }
+
+        return false;
     }
 
     protected void renderPositionPresets(
@@ -888,6 +1184,16 @@ public class HudModuleSettingsScreen extends Screen {
         currentMouseX = mouseX;
         currentMouseY = mouseY;
 
+        if (module instanceof ZoomModule) {
+            renderZoomSettings(graphics, mouseX, mouseY);
+            return;
+        }
+
+        if (module instanceof AutoReconnectModule) {
+            renderReconnectSettings(graphics, mouseX, mouseY);
+            return;
+        }
+
         if (element == null) {
             graphics.drawString(
                     font,
@@ -1047,7 +1353,40 @@ public class HudModuleSettingsScreen extends Screen {
         renderPreview(graphics, mouseX, mouseY);
         renderFooter(graphics, mouseX, mouseY);
 
+        if (waitingForZoomKey) {
+            graphics.drawCenteredString(
+                    font,
+                    "Press a key to assign Zoom. ESC to unbind.",
+                    width / 2,
+                    panelY() + PANEL_HEIGHT + 8,
+                    0xFFFFFFFF
+            );
+        }
+
         super.render(graphics, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (waitingForZoomKey && module instanceof ZoomModule) {
+            KeyMapping zoomKey = ZoomModule.getZoomKey();
+
+            if (zoomKey != null) {
+                InputConstants.Key newKey = event.key() == GLFW.GLFW_KEY_ESCAPE
+                        ? InputConstants.UNKNOWN
+                        : InputConstants.getKey(event);
+
+                zoomKey.setKey(newKey);
+                KeyMapping.resetMapping();
+
+                waitingForZoomKey = false;
+                ClientConfig.save();
+            }
+
+            return true;
+        }
+
+        return super.keyPressed(event);
     }
 
     @Override
@@ -1092,6 +1431,14 @@ public class HudModuleSettingsScreen extends Screen {
             return true;
         }
 
+        if (handleZoomClick(mouseX, mouseY)) {
+            return true;
+        }
+
+        if (handleReconnectClick(mouseX, mouseY)) {
+            return true;
+        }
+
         if (handleHudControlClick(mouseX, mouseY)) {
             return true;
         }
@@ -1121,14 +1468,38 @@ public class HudModuleSettingsScreen extends Screen {
             return true;
         }
 
+        if (draggingInitialZoom) {
+            updateInitialZoom(click.x());
+            return true;
+        }
+
+        if (draggingZoomSpeed) {
+            updateZoomSpeed(click.x());
+            return true;
+        }
+
+        if (draggingReconnectDelay) {
+            updateReconnectDelay(click.x());
+            return true;
+        }
+
         return super.mouseDragged(click, dragX, dragY);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent click) {
-        if (click.button() == 0 && draggingScale) {
-            ClientConfig.save();
+        if (click.button() == 0) {
+            if (draggingScale
+                    || draggingInitialZoom
+                    || draggingZoomSpeed
+                    || draggingReconnectDelay) {
+                ClientConfig.save();
+            }
+
             draggingScale = false;
+            draggingInitialZoom = false;
+            draggingZoomSpeed = false;
+            draggingReconnectDelay = false;
         }
 
         return super.mouseReleased(click);
@@ -1136,6 +1507,7 @@ public class HudModuleSettingsScreen extends Screen {
 
     @Override
     public void onClose() {
+        waitingForZoomKey = false;
         ClientConfig.save();
         minecraft.setScreen(parent);
     }

@@ -8,7 +8,9 @@
 		"MapPreviewSlotMixin",
 		"MapDataReceivedMixin",
 		"LevelSwapMixin",
-		"InventoryMenuAccessor"
+		"InventoryMenuAccessor",
+		"ZoomMixin",
+		"ZoomMouseMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

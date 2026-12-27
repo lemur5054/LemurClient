@@ -7,8 +7,12 @@ import com.lemurclient.client.gui.LemurClickGui;
 import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.map.MapDataCache;
 import com.lemurclient.client.module.ModuleManager;
+import com.lemurclient.client.module.impl.AutoReconnectModule;
 import com.lemurclient.client.module.impl.PingModule;
+import com.lemurclient.client.module.impl.ZoomModule;
 import com.lemurclient.client.network.ServerPingService;
+
+import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -37,6 +41,7 @@ public class LemurClientClient implements ClientModInitializer {
 
 	private static KeyMapping openMenuKey;
 	private static KeyMapping openHudEditorKey;
+	private static KeyMapping zoomKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -63,12 +68,6 @@ public class LemurClientClient implements ClientModInitializer {
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			MapDataCache.beginSession(client);
-
-			PingModule ping = ModuleManager.getPingModule();
-
-			if (ping != null && ping.isEnabled()) {
-				ping.startForCurrentServer();
-			}
 		});
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
@@ -92,6 +91,17 @@ public class LemurClientClient implements ClientModInitializer {
 				)
 		);
 
+		zoomKey = KeyBindingHelper.registerKeyBinding(
+				new KeyMapping(
+						"key.lemurclient.zoom",
+						InputConstants.Type.KEYSYM,
+						InputConstants.UNKNOWN.getValue(),
+						CATEGORY
+				)
+		);
+
+		ZoomModule.setZoomKey(zoomKey);
+
 		HudElementRegistry.attachElementAfter(
 				VanillaHudElements.MISC_OVERLAYS,
 				Identifier.fromNamespaceAndPath("lemurclient", "hud"),
@@ -110,6 +120,9 @@ public class LemurClientClient implements ClientModInitializer {
 			if (client.level != null && client.level.getGameTime() % 100 == 0) {
 				MapDataCache.flush(client.level);
 			}
+
+			ZoomModule.tick(client.screen != null);
+			AutoReconnectModule.tick(client);
 
 			while (openMenuKey.consumeClick()) {
 				if (client.screen instanceof LemurClickGui) {

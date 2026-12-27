@@ -5,11 +5,13 @@ import com.lemurclient.client.config.ClientConfig;
 import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.ModuleManager;
 import com.lemurclient.client.module.impl.ArmorHudModule;
+import com.lemurclient.client.module.impl.AutoReconnectModule;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CompassModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
 import com.lemurclient.client.module.impl.SpeedModule;
+import com.lemurclient.client.module.impl.ZoomModule;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -31,12 +33,15 @@ public class LemurClickGui extends Screen {
     private static final int MAX_PANEL_WIDTH = 600;
     private static final int MAX_PANEL_HEIGHT = 340;
     private static final int SIDEBAR_WIDTH = 125;
+    private static final int SCROLL_AMOUNT = 28;
 
     private static final String[] CATEGORIES = {
             "All", "HUD", "Overlays", "Utility", "Player"
     };
 
     private static boolean enabledModulesOnTop = false;
+
+    private final Screen parentScreen;
 
     private final Map<String, Float> hoverProgress = new HashMap<>();
     private final Map<String, Float> toggleProgress = new HashMap<>();
@@ -51,11 +56,20 @@ public class LemurClickGui extends Screen {
     private final int cardGapX = 8;
     private final int cardGapY = 6;
 
+    private int scrollOffset;
+    private int maxScrollOffset;
+
     private String selectedCategory = "All";
+    private String lastSearch = "";
     private EditBox searchBox;
 
     public LemurClickGui() {
+        this(null);
+    }
+
+    public LemurClickGui(Screen parentScreen) {
         super(Component.literal("Lemur Client"));
+        this.parentScreen = parentScreen;
         ModuleManager.initialize();
     }
 
@@ -83,6 +97,10 @@ public class LemurClickGui extends Screen {
         searchBox.setHint(Component.literal("Search all modules..."));
 
         addRenderableWidget(searchBox);
+
+        scrollOffset = 0;
+        maxScrollOffset = 0;
+        lastSearch = "";
     }
 
     private int contentX() {
@@ -91,6 +109,18 @@ public class LemurClickGui extends Screen {
 
     private int contentY() {
         return panelY + 55;
+    }
+
+    private int contentRight() {
+        return panelX + panelWidth - 10;
+    }
+
+    private int contentBottom() {
+        return panelY + panelHeight - 35;
+    }
+
+    private int contentHeight() {
+        return Math.max(0, contentBottom() - contentY());
     }
 
     private int sortX() {
@@ -106,7 +136,32 @@ public class LemurClickGui extends Screen {
     }
 
     private int cardY(int position) {
-        return contentY() + (position / 3) * (cardHeight + cardGapY);
+        return contentY()
+                + (position / 3) * (cardHeight + cardGapY)
+                - scrollOffset;
+    }
+
+    private void updateScrollRange(int moduleCount) {
+        int rows = (moduleCount + 2) / 3;
+
+        int totalHeight = rows == 0
+                ? 0
+                : rows * cardHeight + (rows - 1) * cardGapY;
+
+        maxScrollOffset = Math.max(
+                0,
+                totalHeight - contentHeight()
+        );
+
+        scrollOffset = Math.max(
+                0,
+                Math.min(scrollOffset, maxScrollOffset)
+        );
+    }
+
+    private void resetScroll() {
+        scrollOffset = 0;
+        maxScrollOffset = 0;
     }
 
     private Item getModuleItem(ClientModule module) {
@@ -122,6 +177,8 @@ public class LemurClickGui extends Screen {
         if (name.contains("armor")) return Items.IRON_CHESTPLATE;
         if (name.contains("map preview")) return Items.FILLED_MAP;
         if (name.contains("shulker")) return Items.SHULKER_BOX;
+        if (name.contains("zoom")) return Items.SPYGLASS;
+        if (name.contains("reconnect")) return Items.REPEATER;
 
         return Items.PAPER;
     }
@@ -132,7 +189,9 @@ public class LemurClickGui extends Screen {
                 || module instanceof FpsCounterModule
                 || module instanceof ArmorHudModule
                 || module instanceof CompassModule
-                || module instanceof SpeedModule;
+                || module instanceof SpeedModule
+                || module instanceof ZoomModule
+                || module instanceof AutoReconnectModule;
     }
 
     private float animate(
@@ -369,20 +428,40 @@ public class LemurClickGui extends Screen {
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
+        if (!search.equals(lastSearch)) {
+            lastSearch = search;
+            resetScroll();
+        }
+
         List<ClientModule> visibleModules = getVisibleModules(search);
+        updateScrollRange(visibleModules.size());
+
+        graphics.enableScissor(
+                contentX(),
+                contentY(),
+                contentRight(),
+                contentBottom()
+        );
 
         for (int position = 0; position < visibleModules.size(); position++) {
             ClientModule module = visibleModules.get(position);
 
-            boolean locked = !module.isToggleable();
-
             int x = cardX(position);
             int y = cardY(position);
+
+            if (y + cardHeight < contentY()
+                    || y > contentBottom()) {
+                continue;
+            }
+
+            boolean locked = !module.isToggleable();
 
             boolean hovered = mouseX >= x
                     && mouseX <= x + cardWidth
                     && mouseY >= y
-                    && mouseY <= y + cardHeight;
+                    && mouseY <= y + cardHeight
+                    && mouseY >= contentY()
+                    && mouseY <= contentBottom();
 
             String key = module.getName();
 
@@ -471,6 +550,51 @@ public class LemurClickGui extends Screen {
                     0xFF9DA6B3
             );
         }
+
+        graphics.disableScissor();
+
+        renderScrollbar(graphics);
+    }
+
+    private void renderScrollbar(GuiGraphics graphics) {
+        if (maxScrollOffset <= 0) {
+            return;
+        }
+
+        int trackX = panelX + panelWidth - 7;
+        int trackY = contentY();
+        int trackHeight = contentHeight();
+
+        int thumbHeight = Math.max(
+                22,
+                (int) ((float) trackHeight * trackHeight
+                        / (trackHeight + maxScrollOffset))
+        );
+
+        int thumbTravel = trackHeight - thumbHeight;
+
+        int thumbY = trackY + (int) (
+                thumbTravel
+                        * ((float) scrollOffset / maxScrollOffset)
+        );
+
+        drawRect(
+                graphics,
+                trackX,
+                trackY,
+                3,
+                trackHeight,
+                0xFF303741
+        );
+
+        drawRect(
+                graphics,
+                trackX,
+                thumbY,
+                3,
+                thumbHeight,
+                0xFF48D477
+        );
     }
 
     private void renderModuleName(
@@ -635,7 +759,9 @@ public class LemurClickGui extends Screen {
                 && mouseX >= buttonX
                 && mouseX <= buttonX + 21
                 && mouseY >= buttonY
-                && mouseY <= buttonY + 20;
+                && mouseY <= buttonY + 20
+                && mouseY >= contentY()
+                && mouseY <= contentBottom();
 
         float hover = animate(
                 hoverProgress,
@@ -809,6 +935,11 @@ public class LemurClickGui extends Screen {
             return new SpeedSettingsScreen(speed, this);
         }
 
+        if (module instanceof ZoomModule
+                || module instanceof AutoReconnectModule) {
+            return new HudModuleSettingsScreen(module, this);
+        }
+
         return null;
     }
 
@@ -850,6 +981,7 @@ public class LemurClickGui extends Screen {
                     && mouseY <= buttonY + 25) {
 
                 selectedCategory = CATEGORIES[i];
+                resetScroll();
                 return true;
             }
         }
@@ -860,7 +992,15 @@ public class LemurClickGui extends Screen {
                 && mouseY <= sortY() + 23) {
 
             enabledModulesOnTop = !enabledModulesOnTop;
+            resetScroll();
             return true;
+        }
+
+        if (mouseX < contentX()
+                || mouseX > contentRight()
+                || mouseY < contentY()
+                || mouseY > contentBottom()) {
+            return false;
         }
 
         String search = searchBox.getValue()
@@ -868,12 +1008,18 @@ public class LemurClickGui extends Screen {
                 .toLowerCase(Locale.ROOT);
 
         List<ClientModule> visibleModules = getVisibleModules(search);
+        updateScrollRange(visibleModules.size());
 
         for (int position = 0; position < visibleModules.size(); position++) {
             ClientModule module = visibleModules.get(position);
 
             int x = cardX(position);
             int y = cardY(position);
+
+            if (y + cardHeight < contentY()
+                    || y > contentBottom()) {
+                continue;
+            }
 
             if (mouseX < x || mouseX > x + cardWidth
                     || mouseY < y || mouseY > y + cardHeight) {
@@ -911,6 +1057,54 @@ public class LemurClickGui extends Screen {
         }
 
         return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(
+            double mouseX,
+            double mouseY,
+            double scrollX,
+            double scrollY
+    ) {
+        if (mouseX >= contentX()
+                && mouseX <= contentRight()
+                && mouseY >= contentY()
+                && mouseY <= contentBottom()) {
+
+            String search = searchBox.getValue()
+                    .trim()
+                    .toLowerCase(Locale.ROOT);
+
+            List<ClientModule> visibleModules = getVisibleModules(search);
+            updateScrollRange(visibleModules.size());
+
+            if (maxScrollOffset > 0 && scrollY != 0) {
+                scrollOffset -= (int) Math.round(
+                        scrollY * SCROLL_AMOUNT
+                );
+
+                scrollOffset = Math.max(
+                        0,
+                        Math.min(scrollOffset, maxScrollOffset)
+                );
+            }
+
+            return true;
+        }
+
+        return super.mouseScrolled(
+                mouseX,
+                mouseY,
+                scrollX,
+                scrollY
+        );
+    }
+
+    @Override
+    public void onClose() {
+        if (minecraft != null) {
+            minecraft.setScreen(parentScreen);
+        }
     }
 
     @Override

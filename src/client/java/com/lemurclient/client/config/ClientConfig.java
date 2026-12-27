@@ -1,4 +1,3 @@
-
 package com.lemurclient.client.config;
 
 import com.google.gson.Gson;
@@ -12,9 +11,11 @@ import com.lemurclient.client.hud.HudAnchor;
 import com.lemurclient.client.module.ClientModule;
 import com.lemurclient.client.module.ModuleManager;
 import com.lemurclient.client.module.impl.ArmorHudModule;
+import com.lemurclient.client.module.impl.AutoReconnectModule;
 import com.lemurclient.client.module.impl.ClockModule;
 import com.lemurclient.client.module.impl.CoordinatesModule;
 import com.lemurclient.client.module.impl.FpsCounterModule;
+import com.lemurclient.client.module.impl.ZoomModule;
 
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -237,6 +238,35 @@ public final class ClientConfig {
                     }
                 }
             }
+
+            if (root.has("zoom") && root.get("zoom").isJsonObject()) {
+                JsonObject settings = root.getAsJsonObject("zoom");
+
+                if (settings.has("initialZoom")) {
+                    ZoomModule.setInitialZoom(settings.get("initialZoom").getAsFloat());
+                }
+
+                if (settings.has("zoomSpeed")) {
+                    ZoomModule.setZoomSpeed(settings.get("zoomSpeed").getAsFloat());
+                }
+
+                if (settings.has("cameraSmoothing")) {
+                    ZoomModule.setCameraSmoothing(
+                            settings.get("cameraSmoothing").getAsBoolean()
+                    );
+                }
+            }
+
+            if (root.has("autoReconnect") && root.get("autoReconnect").isJsonObject()) {
+                JsonObject settings = root.getAsJsonObject("autoReconnect");
+
+                if (settings.has("delaySeconds")) {
+                    AutoReconnectModule.setReconnectDelaySeconds(
+                            settings.get("delaySeconds").getAsInt()
+                    );
+                }
+            }
+
         } catch (Exception exception) {
             System.err.println("Could not load Lemur Client configuration: "
                     + exception.getMessage());
@@ -262,6 +292,8 @@ public final class ClientConfig {
             JsonObject coordinateSettings = new JsonObject();
             JsonObject fpsSettings = new JsonObject();
             JsonObject armorSettings = new JsonObject();
+            JsonObject zoomSettings = new JsonObject();
+            JsonObject reconnectSettings = new JsonObject();
 
             for (ClientModule module : ModuleManager.getModules()) {
                 modules.addProperty(module.getName(), module.isEnabled());
@@ -313,12 +345,23 @@ public final class ClientConfig {
                 }
             }
 
+            zoomSettings.addProperty("initialZoom", ZoomModule.getInitialZoom());
+            zoomSettings.addProperty("zoomSpeed", ZoomModule.getZoomSpeed());
+            zoomSettings.addProperty("cameraSmoothing", ZoomModule.isCameraSmoothing());
+
+            reconnectSettings.addProperty(
+                    "delaySeconds",
+                    AutoReconnectModule.getReconnectDelaySeconds()
+            );
+
             root.add("modules", modules);
             root.add("hud", hud);
             root.add("clock", clockSettings);
             root.add("coordinates", coordinateSettings);
             root.add("fps", fpsSettings);
             root.add("armorHud", armorSettings);
+            root.add("zoom", zoomSettings);
+            root.add("autoReconnect", reconnectSettings);
 
             try (Writer writer = Files.newBufferedWriter(CONFIG_FILE)) {
                 GSON.toJson(root, writer);
