@@ -16,8 +16,7 @@ public class ZoomModule extends ClientModule {
     private static float zoomLevel = 4.0F;
     private static float zoomFactor = 1.0F;
 
-    private static boolean cameraSmoothing;
-    private static boolean wasZooming;
+    private static int cinematicCamera = 0;
 
     private static final float MIN_ZOOM = 1.0F;
     private static final float MAX_ZOOM = 20.0F;
@@ -48,7 +47,7 @@ public class ZoomModule extends ClientModule {
                 && zoomKey.isDown()
                 && !screenOpen;
 
-        if (zooming && !wasZooming) {
+        if (zooming && !isZooming()) {
             zoomLevel = initialZoom;
         }
 
@@ -56,7 +55,7 @@ public class ZoomModule extends ClientModule {
 
         float target = zooming ? zoomLevel : 1.0F;
 
-        if (!cameraSmoothing) {
+        if (cinematicCamera == 0) {
             zoomFactor = target;
             return;
         }
@@ -66,6 +65,12 @@ public class ZoomModule extends ClientModule {
         if (Math.abs(target - zoomFactor) < 0.01F) {
             zoomFactor = target;
         }
+    }
+
+    private static boolean wasZooming;
+
+    public static boolean isZooming() {
+        return wasZooming;
     }
 
     public static boolean onMouseScroll(double vertical) {
@@ -83,7 +88,7 @@ public class ZoomModule extends ClientModule {
                 MAX_ZOOM
         );
 
-        if (!cameraSmoothing) {
+        if (cinematicCamera == 0) {
             zoomFactor = zoomLevel;
         }
 
@@ -111,18 +116,26 @@ public class ZoomModule extends ClientModule {
         zoomSpeed = clamp(value, 0.1F, 2.0F);
     }
 
+    public static int getCinematicCamera() {
+        return cinematicCamera;
+    }
+
+    public static void setCinematicCamera(int value) {
+        cinematicCamera = Math.max(0, Math.min(200, value));
+    }
+
     public static boolean isCameraSmoothing() {
-        return cameraSmoothing;
+        return cinematicCamera > 0;
     }
 
     public static void setCameraSmoothing(boolean enabled) {
-        cameraSmoothing = enabled;
+        cinematicCamera = enabled ? 100 : 0;
     }
 
     public static void resetOptions() {
         initialZoom = 4.0F;
         zoomSpeed = 0.5F;
-        cameraSmoothing = false;
+        cinematicCamera = 0;
         zoomLevel = initialZoom;
         zoomFactor = 1.0F;
         wasZooming = false;

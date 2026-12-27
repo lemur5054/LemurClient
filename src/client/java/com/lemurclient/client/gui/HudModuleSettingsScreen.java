@@ -91,6 +91,7 @@ public class HudModuleSettingsScreen extends Screen {
     private boolean draggingInitialZoom;
     private boolean draggingZoomSpeed;
     private boolean draggingReconnectDelay;
+    private boolean draggingCinematicCamera;
     private boolean waitingForZoomKey;
 
     public HudModuleSettingsScreen(ClientModule module, Screen parent) {
@@ -393,6 +394,15 @@ public class HudModuleSettingsScreen extends Screen {
         ZoomModule.setZoomSpeed(Math.round(value * 10.0F) / 10.0F);
     }
 
+    private void updateCinematicCamera(double mouseX) {
+        if (!(module instanceof ZoomModule)) return;
+
+        float progress = getSliderProgress(mouseX);
+        int value = Math.round(progress * 200.0F);
+
+        ZoomModule.setCinematicCamera(value);
+    }
+
     private void updateReconnectDelay(double mouseX) {
         if (!(module instanceof AutoReconnectModule)) return;
 
@@ -583,6 +593,7 @@ public class HudModuleSettingsScreen extends Screen {
         draggingInitialZoom = false;
         draggingZoomSpeed = false;
         draggingReconnectDelay = false;
+        draggingCinematicCamera = false;
     }
 
     protected void toggleDisplayMode() {
@@ -765,6 +776,8 @@ public class HudModuleSettingsScreen extends Screen {
                 (ZoomModule.getZoomSpeed() - MIN_ZOOM_SPEED)
                         / (MAX_ZOOM_SPEED - MIN_ZOOM_SPEED);
 
+        int cinematicCamera = ZoomModule.getCinematicCamera();
+
         renderZoomSlider(
                 graphics,
                 "INITIAL ZOOM",
@@ -781,27 +794,19 @@ public class HudModuleSettingsScreen extends Screen {
                 speedProgress
         );
 
-        graphics.drawString(
-                font,
-                "CAMERA SMOOTHING",
-                leftX(),
-                panelY() + 231,
-                0xFF9DA7B5
-        );
-
-        renderSwitch(
+        renderZoomSlider(
                 graphics,
-                controlX(),
-                panelY() + 226,
-                ZoomModule.isCameraSmoothing(),
-                "zoom_smoothing"
+                "CINEMATIC CAMERA",
+                cinematicCamera + "%",
+                panelY() + 249,
+                cinematicCamera / 200.0F
         );
 
         graphics.drawString(
                 font,
-                "Scroll while zooming to adjust",
+                "0% = OFF  |  100% = Normal",
                 leftX(),
-                panelY() + 265,
+                panelY() + 275,
                 0xFF929DAA
         );
 
@@ -937,7 +942,7 @@ public class HudModuleSettingsScreen extends Screen {
 
         int initialY = panelY() + 119;
         int speedY = panelY() + 184;
-        int smoothingY = panelY() + 226;
+        int cinematicY = panelY() + 249;
 
         if (isInside(mouseX, mouseY, leftX(), initialY - 8, sliderWidth(), 21)) {
             draggingInitialZoom = true;
@@ -951,9 +956,9 @@ public class HudModuleSettingsScreen extends Screen {
             return true;
         }
 
-        if (isInside(mouseX, mouseY, leftX(), smoothingY, 250, 24)) {
-            ZoomModule.setCameraSmoothing(!ZoomModule.isCameraSmoothing());
-            ClientConfig.save();
+        if (isInside(mouseX, mouseY, leftX(), cinematicY - 8, sliderWidth(), 21)) {
+            draggingCinematicCamera = true;
+            updateCinematicCamera(mouseX);
             return true;
         }
 
@@ -1483,6 +1488,11 @@ public class HudModuleSettingsScreen extends Screen {
             return true;
         }
 
+        if (draggingCinematicCamera) {
+            updateCinematicCamera(click.x());
+            return true;
+        }
+
         return super.mouseDragged(click, dragX, dragY);
     }
 
@@ -1492,7 +1502,8 @@ public class HudModuleSettingsScreen extends Screen {
             if (draggingScale
                     || draggingInitialZoom
                     || draggingZoomSpeed
-                    || draggingReconnectDelay) {
+                    || draggingReconnectDelay
+                    || draggingCinematicCamera) {
                 ClientConfig.save();
             }
 
@@ -1500,6 +1511,7 @@ public class HudModuleSettingsScreen extends Screen {
             draggingInitialZoom = false;
             draggingZoomSpeed = false;
             draggingReconnectDelay = false;
+            draggingCinematicCamera = false;
         }
 
         return super.mouseReleased(click);

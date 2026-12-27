@@ -10,7 +10,9 @@
 		"LevelSwapMixin",
 		"InventoryMenuAccessor",
 		"ZoomMixin",
-		"ZoomMouseMixin"
+		"ZoomMouseMixin",
+		"DisconnectedScreenMixin",
+		"ScreenAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

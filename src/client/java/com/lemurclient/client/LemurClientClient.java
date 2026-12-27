@@ -8,7 +8,6 @@ import com.lemurclient.client.hud.HudManager;
 import com.lemurclient.client.map.MapDataCache;
 import com.lemurclient.client.module.ModuleManager;
 import com.lemurclient.client.module.impl.AutoReconnectModule;
-import com.lemurclient.client.module.impl.PingModule;
 import com.lemurclient.client.module.impl.ZoomModule;
 import com.lemurclient.client.network.ServerPingService;
 
@@ -68,6 +67,7 @@ public class LemurClientClient implements ClientModInitializer {
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			MapDataCache.beginSession(client);
+			AutoReconnectModule.onJoin(client);
 		});
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
