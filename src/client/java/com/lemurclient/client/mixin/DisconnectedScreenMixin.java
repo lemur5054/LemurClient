@@ -46,7 +46,8 @@ public abstract class DisconnectedScreenMixin {
         }
 
         Button reconnectButton = Button.builder(
-                Component.literal("Reconnect now"),
+                Component.literal("Reconnect now")
+                        .withStyle(style -> style.withColor(0x55FF55)),
                 button -> AutoReconnectModule.reconnectNow(
                         client,
                         (DisconnectedScreen) (Object) this,
