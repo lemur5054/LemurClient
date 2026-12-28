@@ -2,7 +2,6 @@
 package com.lemurclient.client.reconnect;
 
 import com.lemurclient.client.module.impl.AutoReconnectModule;
-
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 

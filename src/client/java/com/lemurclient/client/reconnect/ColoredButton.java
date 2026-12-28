@@ -1,6 +1,7 @@
 
 package com.lemurclient.client.reconnect;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -30,7 +31,7 @@ public class ColoredButton extends Button {
             float partialTick
     ) {
         graphics.drawCenteredString(
-                net.minecraft.client.Minecraft.getInstance().font,
+                Minecraft.getInstance().font,
                 getMessage(),
                 getX() + width / 2,
                 getY() + (height - 8) / 2,

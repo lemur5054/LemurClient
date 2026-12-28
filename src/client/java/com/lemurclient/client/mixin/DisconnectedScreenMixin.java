@@ -3,18 +3,17 @@ package com.lemurclient.client.mixin;
 
 import com.lemurclient.client.module.impl.AutoReconnectModule;
 import com.lemurclient.client.reconnect.AutoReconnectButtonState;
-import com.lemurclient.client.reconnect.ColoredButton;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.multiplayer.ServerData;
 
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -22,13 +21,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(DisconnectedScreen.class)
 public abstract class DisconnectedScreenMixin {
 
-    @Unique
-    private ColoredButton lemurClient$reconnectButton;
+    @Shadow
+    @Final
+    private LinearLayout layout;
 
-    @Unique
-    private ColoredButton lemurClient$cancelButton;
-
-    @Inject(method = "init", at = @At("TAIL"))
+    @Inject(
+            method = "init",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/layouts/LinearLayout;addChild(Lnet/minecraft/client/gui/layouts/LayoutElement;)Lnet/minecraft/client/gui/layouts/LayoutElement;",
+                    ordinal = 2
+            )
+    )
     private void lemurClient$addReconnectButtons(CallbackInfo ci) {
         if (!AutoReconnectModule.isEnabledForReconnect()) {
             return;
@@ -41,56 +45,31 @@ public abstract class DisconnectedScreenMixin {
             return;
         }
 
-        Screen screen = (Screen) (Object) this;
-
-        int backButtonY = screen.height / 2 + 60;
-
-        for (GuiEventListener listener : screen.children()) {
-            if (listener instanceof AbstractWidget widget) {
-                if (widget.getMessage().getString()
-                        .equalsIgnoreCase("Back to Server List")) {
-                    backButtonY = widget.getY();
-                    break;
-                }
-            }
-        }
-
-        int buttonY = backButtonY - 24;
-        int rowX = screen.width / 2 - 100;
-
-        lemurClient$reconnectButton = new ColoredButton(
-                rowX,
-                buttonY,
-                176,
-                20,
+        Button reconnectButton = Button.builder(
                 Component.literal("Reconnect now"),
                 button -> AutoReconnectModule.reconnectNow(
                         client,
-                        screen,
+                        (DisconnectedScreen) (Object) this,
                         AutoReconnectModule.getLastServer()
-                ),
-                0xFF55FF55
-        );
+                )
+        ).bounds(0, 0, 176, 20).build();
 
-        lemurClient$cancelButton = new ColoredButton(
-                rowX + 180,
-                buttonY,
-                20,
-                20,
+        Button cancelButton = Button.builder(
                 Component.literal("×"),
                 button -> AutoReconnectModule.cancelReconnect(
                         client,
-                        screen
-                ),
-                0xFFFF5555
-        );
+                        (DisconnectedScreen) (Object) this
+                )
+        ).bounds(0, 0, 20, 20).build();
 
-        ((ScreenAccessor) (Object) screen)
-                .lemurClient$addRenderableWidget(lemurClient$reconnectButton);
+        LinearLayout buttonRow = LinearLayout.horizontal()
+                .spacing(4);
 
-        ((ScreenAccessor) (Object) screen)
-                .lemurClient$addRenderableWidget(lemurClient$cancelButton);
+        buttonRow.addChild(reconnectButton);
+        buttonRow.addChild(cancelButton);
 
-        AutoReconnectButtonState.setButton(lemurClient$reconnectButton);
+        layout.addChild(buttonRow);
+
+        AutoReconnectButtonState.setButton(reconnectButton);
     }
 }
