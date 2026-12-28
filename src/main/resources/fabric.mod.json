@@ -1,0 +1,41 @@
+
+{
+	"schemaVersion": 1,
+	"id": "lemurclient",
+	"version": "${version}",
+	"name": "Lemur Client",
+	"description": "A lightweight collection of useful Minecraft client modules and HUD features.",
+	"authors": [
+		"thelemur55"
+	],
+	"contact": {
+		"sources": "https://github.com/lemur5054/LemurClient"
+	},
+	"license": "MIT",
+	"icon": "assets/lemurclient/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.lemurclient.LemurClient"
+		],
+		"client": [
+			"com.lemurclient.client.LemurClientClient"
+		],
+		"modmenu": [
+			"com.lemurclient.client.ModMenuIntegration"
+		]
+	},
+	"mixins": [
+		"lemurclient.mixins.json",
+		{
+			"config": "lemurclient.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
