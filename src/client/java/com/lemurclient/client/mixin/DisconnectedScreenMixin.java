@@ -56,7 +56,8 @@ public abstract class DisconnectedScreenMixin {
         ).bounds(0, 0, 176, 20).build();
 
         Button cancelButton = Button.builder(
-                Component.literal("×"),
+                Component.literal("×")
+                        .withStyle(style -> style.withColor(0xFF5555)),
                 button -> AutoReconnectModule.cancelReconnect(
                         client,
                         (DisconnectedScreen) (Object) this
